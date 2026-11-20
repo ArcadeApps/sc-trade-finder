@@ -4,7 +4,16 @@ const require = createRequire(import.meta.url);
 const environment = { ...process.env };
 // Editors based on Electron can export this to their integrated terminals.
 delete environment.ELECTRON_RUN_AS_NODE;
-const child = spawn(require("electron"), [".", ...process.argv.slice(2)], {
+const args = process.argv.slice(2);
+// Ozone must be selected before Electron starts, not in app.whenReady().
+if (
+  process.platform === "linux" &&
+  environment.DISPLAY &&
+  !args.some((argument) => /^--ozone-platform(?:=|$)/.test(argument))
+) {
+  args.unshift("--ozone-platform=x11");
+}
+const child = spawn(require("electron"), [".", ...args], {
   stdio: "inherit",
   env: environment,
 });

@@ -29,12 +29,15 @@ OCR uses Tesseract.js locally. Screenshots are neither uploaded nor persisted. E
 
 ## Overlay controls
 
-- Drag the title bar to move the window.
-- The layers button toggles compact mode.
-- `Ctrl+Shift+Space`: show / hide the overlay.
-- `Ctrl+Shift+X`: toggle click-through. Press again to regain interaction.
+Open **Settings → Overlay** to enable the separate transparent widget overlay. Select a monitor (or follow the primary monitor), enable the selected trade route, last detected location, cargo/budget, and market status widgets, and drag them in the monitor preview. The position sliders provide keyboard control. **Apply overlay settings** saves and activates the layout, opacity, and click-through preference. The overlay starts disabled by default; saved settings are restored on launch. A disconnected monitor falls back to the primary display and switches back when reconnected. Widgets update from the companion’s selected route, cargo, budget, market data, and Game.log status.
 
-The app requests an always-on-top window. On Linux, window stacking, transparency, click-through and global shortcuts depend on the compositor and game display mode. Borderless/windowed game mode is the recommended starting point. On KDE Wayland, you may need a KWin window rule to **Keep above other windows** and desktop-assigned shortcuts. Shortcut registration may be unavailable under Wayland; the title bar still provides window controls. This version does not inject into the game. Experimental location detection reads Game.log only; trade terminal selection stays manual.
+- Drag the companion’s title bar to move it; the layers button toggles its compact view.
+- `Ctrl+Shift+Space`: show / hide the widget overlay while enabled.
+- `Ctrl+Shift+X`: temporarily toggle overlay click-through. Applying settings or restarting restores the saved preference.
+- Click-through is enabled by default so mouse input reaches the game. Disabling it captures mouse input across the selected monitor; use the shortcut to restore click-through.
+- Closing the companion also closes the overlay. Minimizing the companion keeps the overlay running.
+
+The overlay uses an always-on-top window; the companion is a normal desktop window. On Linux desktops with an X11 display available, the app defaults to X11 (XWayland on a Wayland session). Native Wayland does not support the Electron positioning and always-on-top APIs used by the overlay. XWayland must be installed and enabled on Wayland desktops. An explicit `--ozone-platform` argument overrides this default, but native Wayland cannot provide these overlay controls. Borderless/windowed game mode is the recommended starting point; stacking above an exclusive fullscreen game still depends on the compositor. This version does not inject into the game. Experimental location detection reads Game.log only; trade terminal selection stays manual.
 
 ## Experimental game log location
 
@@ -66,6 +69,10 @@ npm test
 npm run build
 # Desktop settings, saved log path, status bar, and live log updates
 env -u ELECTRON_RUN_AS_NODE npx electron scripts/log-smoke.cjs
+# Overlay settings, persistence, monitor fallback, and live widget updates
+env -u ELECTRON_RUN_AS_NODE npx electron scripts/overlay-smoke.cjs
+# Optional: actual desktop monitors and X11 window-manager stacking (briefly shows test windows)
+env -u ELECTRON_RUN_AS_NODE npx electron scripts/overlay-smoke.cjs --ozone-platform=x11 --live
 # Optional: network-dependent, hidden Electron renderer + OCR smoke test
 env -u ELECTRON_RUN_AS_NODE npx electron scripts/smoke.cjs
 ```

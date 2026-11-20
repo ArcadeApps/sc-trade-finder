@@ -35,16 +35,28 @@ import {
 import { fetchMarket, readStored, saveStored } from "./market";
 import { terminalOrbit } from "./locations";
 import { locationLabel, type GameLogState } from "./game-log";
+import {
+  OverlaySettingsTab,
+  OverlayView,
+  type OverlaySettings,
+  type OverlayState,
+  type OverlayData,
+} from "./overlay";
 import "./style.css";
 declare global {
   interface Window {
     desktop?: {
+      getOverlayState: () => Promise<OverlayState>;
+      saveOverlaySettings: (value: OverlaySettings) => Promise<OverlayState>;
+      onOverlayState: (callback: (value: OverlayState) => void) => () => void;
+      publishOverlayData: (value: OverlayData) => void;
+      getOverlayData: () => Promise<OverlayData | null>;
+      onOverlayData: (callback: (value: OverlayData) => void) => () => void;
       getGameLogState: () => Promise<GameLogState>;
       browseGameLog: () => Promise<string | null>;
       saveGameLogPath: (value: string) => Promise<GameLogState>;
       onGameLogState: (callback: (value: GameLogState) => void) => () => void;
       action: (action: string) => void;
-      onPassthrough: (callback: (value: boolean) => void) => () => void;
     };
   }
 }
@@ -103,8 +115,7 @@ function App() {
   const [sameSystem, setSameSystem] = useState(true),
     [loading, setLoading] = useState(false),
     [error, setError] = useState(""),
-    [compact, setCompact] = useState(false),
-    [passthrough, setPassthrough] = useState(false);
+    [compact, setCompact] = useState(false);
   const [ocrOpen, setOcrOpen] = useState(false),
     [historyOpen, setHistoryOpen] = useState(false),
     [selected, setSelected] = useState("");
@@ -130,7 +141,6 @@ function App() {
     const id = setInterval(() => void refresh(), 30 * 60 * 1000);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => window.desktop?.onPassthrough(setPassthrough), []);
   useEffect(() => {
     saveStored("origin", originId);
     saveStored("cargo", cargo);
@@ -184,6 +194,23 @@ function App() {
   );
   const routeKey = (r: Route) => `${r.commodityId}:${r.destination.id}`;
   const active = routes.find((r) => routeKey(r) === selected) ?? routes[0];
+  useEffect(() => {
+    window.desktop?.publishOverlayData({
+      route: active
+        ? {
+            commodity: active.commodity,
+            origin: active.origin.name,
+            destination: active.destination.name,
+            quantity: active.quantity,
+            profit: active.profit,
+          }
+        : null,
+      gameLog,
+      cargo,
+      budget,
+      fetchedAt: market?.fetchedAt ?? null,
+    });
+  }, [active, gameLog, cargo, budget, market?.fetchedAt]);
   const saveObservations = (value: Observation[]) => {
     setObservations(value);
     if (!saveStored("observations", value))
@@ -209,7 +236,7 @@ function App() {
         </div>
         <div className="window-controls">
           <span className="desktop-label">
-            {window.desktop ? "DESKTOP OVERLAY" : "TRADING COMPANION"}
+            {window.desktop ? "DESKTOP COMPANION" : "TRADING COMPANION"}
           </span>
           <button
             title={settingsOpen ? "Back to trading" : "Settings"}
@@ -218,7 +245,7 @@ function App() {
           >
             <Settings2 size={16} />
           </button>
-          <button title="Toggle compact overlay" onClick={toggleCompact}>
+          <button title="Toggle compact view" onClick={toggleCompact}>
             {compact ? <Expand size={15} /> : <Layers size={15} />}
           </button>
           {window.desktop && (
@@ -266,11 +293,6 @@ function App() {
                 <ScanLine size={17} /> Import screenshot
               </button>
             </div>
-            {passthrough && (
-              <div className="banner">
-                Click-through enabled · Ctrl + Shift + X to interact again
-              </div>
-            )}
             {error && (
               <div className="banner warning">
                 {error}.{" "}
@@ -762,6 +784,7 @@ function SettingsPage({
   onSaved: (state: GameLogState) => void;
   onBack: () => void;
 }) {
+  const [tab, setTab] = useState<"log" | "overlay">("log");
   const [logPath, setLogPath] = useState(state?.path || "");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -814,71 +837,127 @@ function SettingsPage({
           Back to trading
         </button>
       </div>
-      <h2>Game log location</h2>
-      <p>
-        Choose Star Citizen’s Game.log. The overlay reads the existing log when
-        it starts and follows new entries while it is open.
-      </p>
-      <form onSubmit={save}>
-        <label htmlFor="game-log-path">Full path to Game.log</label>
-        <div className="log-path-row">
-          <input
-            id="game-log-path"
-            value={logPath}
-            disabled={!window.desktop || busy}
-            placeholder="/path/to/StarCitizen/LIVE/Game.log"
-            onChange={(e) => {
-              setLogPath(e.target.value);
-              setDirty(true);
-              setSaved(false);
-            }}
-          />
-          <button
-            type="button"
-            className="secondary"
-            disabled={!window.desktop || busy}
-            onClick={() => void browse()}
-          >
-            Browse…
-          </button>
-        </div>
-        <p className="privacy">
-          For Proton, use the Linux path to the file in your Star Citizen
-          installation. An empty path disables watching. Missing files are
-          retried automatically.
-        </p>
+      <div
+        className="settings-tabs"
+        role="tablist"
+        aria-label="Settings sections"
+        onKeyDown={(event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
+            return;
+          event.preventDefault();
+          const next =
+            event.key === "Home"
+              ? "log"
+              : event.key === "End"
+                ? "overlay"
+                : tab === "log"
+                  ? "overlay"
+                  : "log";
+          setTab(next);
+          document.getElementById(`${next}-tab`)?.focus();
+        }}
+      >
         <button
-          className="primary"
-          type="submit"
-          disabled={!window.desktop || busy}
+          id="log-tab"
+          role="tab"
+          aria-selected={tab === "log"}
+          tabIndex={tab === "log" ? 0 : -1}
+          aria-controls="log-panel"
+          onClick={() => setTab("log")}
         >
-          {busy ? "Saving…" : "Save settings"}
+          Game log
         </button>
-        {saved && (
-          <p role="status">
-            Settings saved.{" "}
-            {state?.path ? "Log watching started." : "Log watching disabled."}
-          </p>
-        )}
-        {error && (
-          <p className="banner warning" role="alert">
-            {error}
-          </p>
-        )}
-      </form>
-      {!window.desktop && (
-        <p className="banner">
-          Log watching and file selection are available in the desktop app.
+        <button
+          id="overlay-tab"
+          role="tab"
+          aria-selected={tab === "overlay"}
+          tabIndex={tab === "overlay" ? 0 : -1}
+          aria-controls="overlay-panel"
+          onClick={() => setTab("overlay")}
+        >
+          Overlay
+        </button>
+      </div>
+      <div
+        id="overlay-panel"
+        role="tabpanel"
+        aria-labelledby="overlay-tab"
+        hidden={tab !== "overlay"}
+      >
+        <OverlaySettingsTab />
+      </div>
+      <div
+        id="log-panel"
+        role="tabpanel"
+        aria-labelledby="log-tab"
+        hidden={tab !== "log"}
+      >
+        <h2>Game log location</h2>
+        <p>
+          Choose Star Citizen’s Game.log. The overlay reads the existing log
+          when it starts and follows new entries while it is open.
         </p>
-      )}
-      <p className="privacy">
-        Location is experimental and updates when the game logs inventory
-        location events. Known identifiers use English game names; unknown
-        identifiers are ignored until a recognized location is logged. The last
-        detected location may be stale during travel; trade terminal selection
-        stays manual.
-      </p>
-      {state?.error && <p className="banner warning">{state.error}</p>}
+        <form onSubmit={save}>
+          <label htmlFor="game-log-path">Full path to Game.log</label>
+          <div className="log-path-row">
+            <input
+              id="game-log-path"
+              value={logPath}
+              disabled={!window.desktop || busy}
+              placeholder="/path/to/StarCitizen/LIVE/Game.log"
+              onChange={(e) => {
+                setLogPath(e.target.value);
+                setDirty(true);
+                setSaved(false);
+              }}
+            />
+            <button
+              type="button"
+              className="secondary"
+              disabled={!window.desktop || busy}
+              onClick={() => void browse()}
+            >
+              Browse…
+            </button>
+          </div>
+          <p className="privacy">
+            For Proton, use the Linux path to the file in your Star Citizen
+            installation. An empty path disables watching. Missing files are
+            retried automatically.
+          </p>
+          <button
+            className="primary"
+            type="submit"
+            disabled={!window.desktop || busy}
+          >
+            {busy ? "Saving…" : "Save settings"}
+          </button>
+          {saved && (
+            <p role="status">
+              Settings saved.{" "}
+              {state?.path ? "Log watching started." : "Log watching disabled."}
+            </p>
+          )}
+          {error && (
+            <p className="banner warning" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+        {!window.desktop && (
+          <p className="banner">
+            Log watching and file selection are available in the desktop app.
+          </p>
+        )}
+        <p className="privacy">
+          Location is experimental and updates when the game logs inventory
+          location events. Known identifiers use English game names; unknown
+          identifiers are ignored until a recognized location is logged. The
+          last detected location may be stale during travel; trade terminal
+          selection stays manual.
+        </p>
+        {state?.error && <p className="banner warning">{state.error}</p>}
+      </div>
     </section>
   );
 }
@@ -1182,4 +1261,10 @@ function OcrDialog({
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  new URLSearchParams(window.location.search).has("overlay") ? (
+    <OverlayView />
+  ) : (
+    <App />
+  ),
+);

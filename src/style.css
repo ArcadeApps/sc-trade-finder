@@ -1147,3 +1147,162 @@ footer button {
 .log-path-row button {
   flex-shrink: 0;
 }
+
+.settings-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid #2a3742;
+  margin-bottom: 26px;
+}
+.settings-tabs button {
+  padding: 12px 20px;
+  border-bottom: 2px solid transparent;
+}
+.settings-tabs button[aria-selected="true"] {
+  color: #5ce6c0;
+  border-bottom-color: #5ce6c0;
+}
+.overlay-fields {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.overlay-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 24px 0;
+}
+.settings-page .check-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.check-label input {
+  width: 16px;
+  height: 16px;
+  accent-color: #5ce6c0;
+  flex-shrink: 0;
+}
+.overlay-fields input[type="range"] {
+  padding: 8px 0;
+  accent-color: #5ce6c0;
+}
+.widget-toggles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 20px;
+}
+.overlay-preview {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  background: radial-gradient(ellipse at 70% 40%, #1c3039, #080e16 75%);
+  border: 1px solid #374956;
+  border-radius: 6px;
+  touch-action: none;
+}
+.preview-caption {
+  position: absolute;
+  top: 48%;
+  width: 100%;
+  text-align: center;
+  color: #71818d;
+  font-size: 11px;
+  pointer-events: none;
+}
+.preview-widget {
+  position: absolute;
+  width: 24%;
+  min-height: 18%;
+  padding: 7px;
+  border: 1px solid #587482;
+  border-radius: 5px;
+  background: #111e29;
+  font-size: 10px;
+  cursor: grab;
+  touch-action: none;
+}
+.preview-widget.selected {
+  border-color: #5ce6c0;
+  color: #5ce6c0;
+  box-shadow: 0 0 0 1px #5ce6c050;
+}
+.preview-widget:active {
+  cursor: grabbing;
+}
+.preview-empty {
+  position: absolute;
+  top: 65%;
+  width: 100%;
+  text-align: center;
+  color: #9aadb9;
+}
+.widget-position {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 20px;
+  margin: 22px 0;
+}
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.overlay-document,
+.overlay-document body,
+.overlay-document #root {
+  background: transparent;
+  width: 100%;
+  height: 100%;
+}
+.overlay-canvas {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+.live-widget {
+  position: absolute;
+  width: min(320px, 100vw);
+  max-height: 100vh;
+  overflow: hidden;
+  padding: 16px;
+  background: #0b131deb;
+  border: 1px solid #456171;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px #0005;
+  overflow-wrap: anywhere;
+}
+.live-widget h2 {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  color: #92a8b9;
+  margin: 0 0 12px;
+}
+.live-widget strong {
+  font-size: 15px;
+}
+.live-widget p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #a9bdca;
+  margin: 8px 0 0;
+}
+.live-widget b {
+  display: block;
+  color: #5ce6c0;
+  margin-top: 12px;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .overlay-options,
+  .widget-position {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .widget-toggles {
+    grid-template-columns: 1fr;
+  }
+}

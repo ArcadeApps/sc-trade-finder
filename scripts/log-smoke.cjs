@@ -27,6 +27,7 @@ const deadline = setTimeout(() => {
   );
   app.on("browser-window-created", (_, win) => {
     win.webContents.once("did-finish-load", async () => {
+      if (new URL(win.webContents.getURL()).searchParams.has("overlay")) return;
       try {
         const result = await win.webContents.executeJavaScript(`(async () => {
           const wait = async (fn) => { const start = Date.now(); while (!fn()) { if (Date.now() - start > 5000) throw Error(document.body.innerText); await new Promise(r => setTimeout(r, 50)); } };
@@ -37,7 +38,7 @@ const deadline = setTimeout(() => {
           const input = document.querySelector('#game-log-path');
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(second)});
           input.dispatchEvent(new Event('input', { bubbles: true }));
-          document.querySelector('.settings-page form').requestSubmit();
+          document.querySelector('#log-panel form').requestSubmit();
           await wait(() => document.querySelector('.location-status').textContent.includes('ARC-L1 Wide Forest Station'));
           return await window.desktop.getGameLogState();
         })()`);
