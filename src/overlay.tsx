@@ -40,7 +40,7 @@ export interface OverlayData {
 }
 const ids = Object.keys(widgetNames) as WidgetId[];
 const defaults: OverlaySettings = {
-  enabled: false,
+  enabled: true,
   displayId: "primary",
   opacity: 90,
   clickThrough: true,

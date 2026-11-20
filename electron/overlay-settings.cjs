@@ -1,6 +1,6 @@
 const widgetIds = ["route", "location", "cargo", "market"];
 const defaults = {
-  enabled: false,
+  enabled: true,
   displayId: "primary",
   opacity: 90,
   clickThrough: true,

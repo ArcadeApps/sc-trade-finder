@@ -257,7 +257,7 @@ function App() {
                 <Minus size={16} />
               </button>
               <button
-                title="Close"
+                title="Hide to tray"
                 onClick={() => window.desktop?.action("close")}
               >
                 <X size={16} />

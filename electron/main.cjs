@@ -30,6 +30,9 @@ const { GameLogWatcher } = require("./game-log.cjs");
 let logWatcher;
 let logPath = "";
 let win, overlayWin;
+let tray;
+let quitting = false;
+const { createAppTray } = require("./tray.cjs");
 const { normalizeOverlay } = require("./overlay-settings.cjs");
 app.whenReady().then(async () => {
   const settingsPath = path.join(app.getPath("userData"), "settings.json");
@@ -159,6 +162,7 @@ app.whenReady().then(async () => {
   });
   logWatcher.start(logPath);
   win = new BrowserWindow({
+    show: false,
     width: 1180,
     height: 830,
     minWidth: 640,
@@ -171,7 +175,15 @@ app.whenReady().then(async () => {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // The hidden companion still supplies market refreshes and overlay data.
+      backgroundThrottling: false,
     },
+  });
+  ({ tray } = createAppTray(win));
+  win.on("close", (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    win.hide();
   });
   overlayWin = new BrowserWindow({
     ...overlayDisplay().bounds,
@@ -224,8 +236,12 @@ app.whenReady().then(async () => {
     if (action === "uex") shell.openExternal("https://uexcorp.space");
   });
 });
+app.on("before-quit", () => {
+  quitting = true;
+});
 app.on("will-quit", () => {
   logWatcher?.stop();
   globalShortcut.unregisterAll();
+  tray?.destroy();
 });
 app.on("window-all-closed", () => app.quit());

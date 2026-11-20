@@ -17,6 +17,8 @@ If your npm installation blocks dependency install scripts, approve Electron's i
 
 For browser development, run `npm run dev` and open the local URL printed by Vite. Desktop window controls and global shortcuts are available only in Electron.
 
+The desktop app starts in the system tray with the main window hidden and the overlay enabled by default. Left-click the tray icon to show or hide the main window. Right-click for **Show main window** or **Quit SC Trade Finder**, which exits the entire app and closes the overlay. The main window's close button hides it to the tray; market refreshes and overlay updates continue while hidden. On Linux, tray activation follows the desktop's conventions and may require a double-click on some desktops ([Electron tray behavior](https://www.electronjs.org/docs/latest/api/tray#platform-considerations)).
+
 ## Use
 
 1. Select your current orbit, then the trade terminal where you want to buy cargo. The terminal list is limited to that orbit, including Lagrange point terminals grouped under their parent planet. Changing orbit clears the selected terminal and recommendations until you choose a new terminal. Trade terminal selection is manual. The status bar separately shows the last location detected in Game.log.
@@ -29,13 +31,13 @@ OCR uses Tesseract.js locally. Screenshots are neither uploaded nor persisted. E
 
 ## Overlay controls
 
-Open **Settings → Overlay** to enable the separate transparent widget overlay. Select a monitor (or follow the primary monitor), enable the selected trade route, last detected location, cargo/budget, and market status widgets, and drag them in the monitor preview. The position sliders provide keyboard control. **Apply overlay settings** saves and activates the layout, opacity, and click-through preference. The overlay starts disabled by default; saved settings are restored on launch. A disconnected monitor falls back to the primary display and switches back when reconnected. Widgets update from the companion’s selected route, cargo, budget, market data, and Game.log status.
+Open **Settings → Overlay** to configure the separate transparent widget overlay. Select a monitor (or follow the primary monitor), enable the selected trade route, last detected location, cargo/budget, and market status widgets, and drag them in the monitor preview. The position sliders provide keyboard control. **Apply overlay settings** saves and activates the layout, opacity, and click-through preference. The overlay starts enabled by default; saved settings, including an explicitly disabled overlay, are restored on launch. A disconnected monitor falls back to the primary display and switches back when reconnected. Widgets update from the companion’s selected route, cargo, budget, market data, and Game.log status.
 
 - Drag the companion’s title bar to move it; the layers button toggles its compact view.
 - `Ctrl+Shift+Space`: show / hide the widget overlay while enabled.
 - `Ctrl+Shift+X`: temporarily toggle overlay click-through. Applying settings or restarting restores the saved preference.
 - Click-through is enabled by default so mouse input reaches the game. Disabling it captures mouse input across the selected monitor; use the shortcut to restore click-through.
-- Closing the companion also closes the overlay. Minimizing the companion keeps the overlay running.
+- Closing or minimizing the companion keeps the overlay running. Use the tray menu's **Quit SC Trade Finder** to close both windows and exit.
 
 The overlay uses an always-on-top window; the companion is a normal desktop window. On Linux desktops with an X11 display available, the app defaults to X11 (XWayland on a Wayland session). Native Wayland does not support the Electron positioning and always-on-top APIs used by the overlay. XWayland must be installed and enabled on Wayland desktops. An explicit `--ozone-platform` argument overrides this default, but native Wayland cannot provide these overlay controls. Borderless/windowed game mode is the recommended starting point; stacking above an exclusive fullscreen game still depends on the compositor. This version does not inject into the game. Experimental location detection reads Game.log only; trade terminal selection stays manual.
 
@@ -67,6 +69,8 @@ Reviewed observations are stored only on this device. A correction is applied on
 ```sh
 npm test
 npm run build
+# Tray startup, window visibility, overlay updates while hidden, and full quit
+env -u ELECTRON_RUN_AS_NODE npx electron scripts/tray-smoke.cjs
 # Desktop settings, saved log path, status bar, and live log updates
 env -u ELECTRON_RUN_AS_NODE npx electron scripts/log-smoke.cjs
 # Overlay settings, persistence, monitor fallback, and live widget updates
