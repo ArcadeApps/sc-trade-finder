@@ -28,7 +28,9 @@ const wait = async (fn) => {
   const initial = normalizeOverlay({
     enabled: true,
     opacity: 65,
-    widgets: { cargo: { enabled: true, x: 100, y: 100 } },
+    widgets: {
+      cargo: { enabled: true, anchor: "BottomRight", marginX: 24, marginY: 32 },
+    },
   });
   await fs.writeFile(
     settingsPath,
@@ -133,11 +135,21 @@ const wait = async (fn) => {
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '75');
           input.dispatchEvent(new Event('input', { bubbles: true }));
           await new Promise(r => setTimeout(r, 50));
+          const anchor = document.querySelector('#widget-anchor');
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(anchor, 'CenterRight');
+          anchor.dispatchEvent(new Event('change', { bubbles: true }));
+          await new Promise(r => setTimeout(r, 50));
+          const margin = document.querySelector('#widget-margin-x');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(margin, '48');
+          margin.dispatchEvent(new Event('input', { bubbles: true }));
+          await new Promise(r => setTimeout(r, 50));
           document.querySelector('#overlay-panel form').requestSubmit();
           await wait(() => document.querySelector('#overlay-panel [role="status"]'));
         })()`);
         const saved = JSON.parse(await fs.readFile(settingsPath, "utf8"));
         assert.equal(saved.overlay.opacity, 75);
+        assert.equal(saved.overlay.widgets.route.anchor, "CenterRight");
+        assert.equal(saved.overlay.widgets.route.marginX, 48);
         assert.equal(saved.gameLogPath, "");
         await wait(() =>
           overlay.webContents.executeJavaScript(
@@ -148,7 +160,7 @@ const wait = async (fn) => {
           const state = await window.desktop.getOverlayState();
           await Promise.all([
             window.desktop.saveGameLogPath(''),
-            window.desktop.saveOverlaySettings({ ...state.settings, displayId: '-999999', widgets: { ...state.settings.widgets, location: { enabled: false, x: 0, y: 0 } } })
+            window.desktop.saveOverlaySettings({ ...state.settings, displayId: '-999999', widgets: { ...state.settings.widgets, location: { ...state.settings.widgets.location, enabled: false } } })
           ]);
         })()`);
         await wait(
@@ -176,6 +188,33 @@ const wait = async (fn) => {
             `document.querySelector('[data-widget="cargo"]').textContent.includes('240 SCU')`,
           ),
         );
+        // Check every anchor against real DOM bounds, including margins and
+        // widgets whose live content changes their height.
+        for (const anchor of [
+          "TopLeft",
+          "TopCenter",
+          "TopRight",
+          "CenterLeft",
+          "Center",
+          "CenterRight",
+          "BottomLeft",
+          "BottomCenter",
+          "BottomRight",
+        ]) {
+          await win.webContents.executeJavaScript(`(async () => {
+            const state = await window.desktop.getOverlayState();
+            await window.desktop.saveOverlaySettings({ ...state.settings, widgets: { ...state.settings.widgets, cargo: { enabled: true, anchor: '${anchor}', marginX: 24, marginY: 32 } } });
+          })()`);
+          await wait(() =>
+            overlay.webContents.executeJavaScript(`(() => {
+            const bounds = document.querySelector('[data-widget="cargo"]').getBoundingClientRect();
+            const anchor = '${anchor}';
+            const x = anchor.endsWith('Left') ? 24 : anchor.endsWith('Right') ? innerWidth - 24 - bounds.width : (innerWidth - bounds.width) / 2 + 24;
+            const y = anchor.startsWith('Top') ? 32 : anchor.startsWith('Bottom') ? innerHeight - 32 - bounds.height : (innerHeight - bounds.height) / 2 + 32;
+            return Math.abs(bounds.left - Math.max(0, Math.min(innerWidth - bounds.width, x))) < 1 && Math.abs(bounds.top - Math.max(0, Math.min(innerHeight - bounds.height, y))) < 1;
+          })()`),
+          );
+        }
         const placement = await overlay.webContents.executeJavaScript(`(() => {
           const element = document.querySelector('[data-widget="cargo"]');
           const bounds = element.getBoundingClientRect();

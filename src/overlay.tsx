@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  anchors,
+  anchorAxes,
+  placementStyle,
+  type WidgetAnchor,
+  type WidgetPlacement,
+} from "./overlay-position";
 import { locationLabel, type GameLogState } from "./game-log";
 
 export const widgetNames = {
@@ -13,7 +20,7 @@ export interface OverlaySettings {
   displayId: string;
   opacity: number;
   clickThrough: boolean;
-  widgets: Record<WidgetId, { enabled: boolean; x: number; y: number }>;
+  widgets: Record<WidgetId, WidgetPlacement & { enabled: boolean }>;
 }
 export interface OverlayState {
   settings: OverlaySettings;
@@ -45,14 +52,27 @@ const defaults: OverlaySettings = {
   opacity: 90,
   clickThrough: true,
   widgets: {
-    route: { enabled: true, x: 3, y: 5 },
-    location: { enabled: true, x: 3, y: 80 },
-    cargo: { enabled: false, x: 75, y: 5 },
-    market: { enabled: false, x: 75, y: 80 },
+    route: { enabled: true, anchor: "TopLeft", marginX: 24, marginY: 24 },
+    location: { enabled: true, anchor: "BottomLeft", marginX: 24, marginY: 24 },
+    cargo: { enabled: false, anchor: "TopRight", marginX: 24, marginY: 24 },
+    market: { enabled: false, anchor: "BottomRight", marginX: 24, marginY: 24 },
   },
 };
 const format = (value: number) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
+
+// Widget height follows its live content, so keep the placement bounds current.
+function measureWidget(element: HTMLElement | null) {
+  if (!element) return;
+  const measure = () => {
+    element.style.setProperty("--widget-width", `${element.offsetWidth}px`);
+    element.style.setProperty("--widget-height", `${element.offsetHeight}px`);
+  };
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(element);
+  return () => observer.disconnect();
+}
 
 export function OverlaySettingsTab() {
   const [draft, setDraft] = useState<OverlaySettings>(defaults);
@@ -62,14 +82,6 @@ export function OverlaySettingsTab() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [selected, setSelected] = useState<WidgetId>("route");
-  const preview = useRef<HTMLDivElement>(null);
-  const drag = useRef<{
-    id: WidgetId;
-    x: number;
-    y: number;
-    startX: number;
-    startY: number;
-  } | null>(null);
   useEffect(() => {
     let active = true;
     const desktop = window.desktop;
@@ -133,6 +145,7 @@ export function OverlaySettingsTab() {
     displays.find((item) => item.id === draft.displayId) ??
     displays.find((item) => item.primary);
   const widget = draft.widgets[selected];
+  const axes = anchorAxes(widget.anchor);
   return (
     <div>
       <h2>In-game overlay</h2>
@@ -221,59 +234,15 @@ export function OverlaySettingsTab() {
             ))}
           </div>
           <p className="privacy">
-            Drag a widget in the monitor preview, or select it and adjust its
-            position below. Positions run from 0% at the left/top edge to 100%
-            at the right/bottom edge.
+            Choose a screen location for each widget, then fine-tune its margins
+            in pixels. Click a widget in the preview to select it.
           </p>
           <div
             className="overlay-preview"
-            ref={preview}
             style={{
               aspectRatio: display
                 ? `${display.width} / ${display.height}`
                 : "16 / 9",
-            }}
-            onPointerMove={(event) => {
-              if (!drag.current || !preview.current) return;
-              const bounds = preview.current.getBoundingClientRect();
-              const target = event.currentTarget.querySelector<HTMLElement>(
-                `[data-widget="${drag.current.id}"]`,
-              );
-              if (!target) return;
-              const travelX = bounds.width - target.offsetWidth;
-              const travelY = bounds.height - target.offsetHeight;
-              updateWidget(drag.current.id, {
-                x: Math.round(
-                  Math.max(
-                    0,
-                    Math.min(
-                      100,
-                      drag.current.x +
-                        ((event.clientX - drag.current.startX) /
-                          Math.max(1, travelX)) *
-                          100,
-                    ),
-                  ),
-                ),
-                y: Math.round(
-                  Math.max(
-                    0,
-                    Math.min(
-                      100,
-                      drag.current.y +
-                        ((event.clientY - drag.current.startY) /
-                          Math.max(1, travelY)) *
-                          100,
-                    ),
-                  ),
-                ),
-              });
-            }}
-            onPointerUp={() => {
-              drag.current = null;
-            }}
-            onPointerCancel={() => {
-              drag.current = null;
             }}
           >
             <span className="preview-caption">
@@ -285,28 +254,19 @@ export function OverlaySettingsTab() {
                 <button
                   key={id}
                   data-widget={id}
+                  ref={measureWidget}
                   type="button"
                   aria-pressed={selected === id}
                   className={`preview-widget ${selected === id ? "selected" : ""}`}
                   style={{
-                    left: `${draft.widgets[id].x}%`,
-                    top: `${draft.widgets[id].y}%`,
-                    transform: `translate(-${draft.widgets[id].x}%, -${draft.widgets[id].y}%)`,
+                    ...placementStyle(
+                      draft.widgets[id],
+                      display?.width ?? 1920,
+                      display?.height ?? 1080,
+                    ),
                     opacity: draft.opacity / 100,
                   }}
                   onClick={() => setSelected(id)}
-                  onPointerDown={(event) => {
-                    setSelected(id);
-                    drag.current = {
-                      id,
-                      ...draft.widgets[id],
-                      startX: event.clientX,
-                      startY: event.clientY,
-                    };
-                    event.currentTarget.parentElement?.setPointerCapture(
-                      event.pointerId,
-                    );
-                  }}
                 >
                   {widgetNames[id]}
                 </button>
@@ -334,32 +294,97 @@ export function OverlaySettingsTab() {
               </select>
             </div>
             <div>
-              <label htmlFor="widget-x">Horizontal · {widget.x}%</label>
+              <label htmlFor="widget-anchor">Screen location</label>
+              <select
+                id="widget-anchor"
+                value={widget.anchor}
+                onChange={(e) => {
+                  const anchor = e.target.value as WidgetAnchor;
+                  const next = anchorAxes(anchor);
+                  updateWidget(selected, {
+                    anchor,
+                    marginX:
+                      next.x === 50
+                        ? widget.marginX
+                        : Math.max(0, widget.marginX),
+                    marginY:
+                      next.y === 50
+                        ? widget.marginY
+                        : Math.max(0, widget.marginY),
+                  });
+                }}
+              >
+                {Object.entries(anchors).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="widget-margin-x">
+                {axes.x === 0
+                  ? "Left margin"
+                  : axes.x === 100
+                    ? "Right margin"
+                    : "Horizontal offset"}{" "}
+                (px)
+              </label>
               <input
-                id="widget-x"
-                type="range"
-                min="0"
-                max="100"
-                value={widget.x}
+                id="widget-margin-x"
+                type="number"
+                min={axes.x === 50 ? -10000 : 0}
+                max="10000"
+                step="1"
+                value={widget.marginX}
                 onChange={(e) =>
-                  updateWidget(selected, { x: Number(e.target.value) })
+                  updateWidget(selected, {
+                    marginX: Math.min(
+                      10000,
+                      Math.max(
+                        axes.x === 50 ? -10000 : 0,
+                        Number(e.target.value),
+                      ),
+                    ),
+                  })
                 }
               />
             </div>
             <div>
-              <label htmlFor="widget-y">Vertical · {widget.y}%</label>
+              <label htmlFor="widget-margin-y">
+                {axes.y === 0
+                  ? "Top margin"
+                  : axes.y === 100
+                    ? "Bottom margin"
+                    : "Vertical offset"}{" "}
+                (px)
+              </label>
               <input
-                id="widget-y"
-                type="range"
-                min="0"
-                max="100"
-                value={widget.y}
+                id="widget-margin-y"
+                type="number"
+                min={axes.y === 50 ? -10000 : 0}
+                max="10000"
+                step="1"
+                value={widget.marginY}
                 onChange={(e) =>
-                  updateWidget(selected, { y: Number(e.target.value) })
+                  updateWidget(selected, {
+                    marginY: Math.min(
+                      10000,
+                      Math.max(
+                        axes.y === 50 ? -10000 : 0,
+                        Number(e.target.value),
+                      ),
+                    ),
+                  })
                 }
               />
             </div>
           </div>
+          <p className="privacy">
+            Margins move widgets inward from the selected edges. Center offsets
+            move right or down when positive, left or up when negative. Large
+            margins stop at the screen boundary.
+          </p>
           <div className="overlay-actions">
             <button className="primary" type="submit">
               {busy ? "Applying…" : "Apply overlay settings"}
@@ -393,6 +418,16 @@ export function OverlaySettingsTab() {
 }
 
 export function OverlayView() {
+  const [size, setSize] = useState({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  });
+  useEffect(() => {
+    const resize = () =>
+      setSize({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   const [settings, setSettings] = useState<OverlaySettings>(defaults);
   const [data, setData] = useState<OverlayData | null>(null);
   useEffect(() => {
@@ -439,10 +474,9 @@ export function OverlayView() {
               key={id}
               className="live-widget"
               data-widget={id}
+              ref={measureWidget}
               style={{
-                left: `${widget.x}%`,
-                top: `${widget.y}%`,
-                transform: `translate(-${widget.x}%, -${widget.y}%)`,
+                ...placementStyle(widget, size.width, size.height),
                 opacity: settings.opacity / 100,
               }}
             >
