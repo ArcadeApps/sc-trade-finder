@@ -78,44 +78,80 @@ const wait = async (fn) => {
               `Monitor placement verified: ${display.label}, ${JSON.stringify(overlay.getBounds())}`,
             );
           }
-          // Verify the window manager's state and actual stacking order after
-          // another normal window is raised, not just Electron's cached flag.
+          // A managed ABOVE window loses to KWin's active fullscreen layer.
+          // Check root-level X11 stacking, which also includes our unmanaged
+          // overlay (unlike _NET_CLIENT_LIST_STACKING).
           const { execFileSync } = require("node:child_process");
-          const handle = overlay.getNativeWindowHandle();
-          const xid = handle.readUInt32LE(0);
-          await wait(() =>
-            /_NET_WM_STATE_ABOVE/.test(
-              execFileSync("xprop", ["-id", String(xid), "_NET_WM_STATE"], {
-                encoding: "utf8",
-              }),
-            ),
-          );
+          const xid = overlay.getNativeWindowHandle().readUInt32LE(0);
+          assert.equal(overlay.isFocusable(), false);
           const other = new BrowserWindow({
+            x: overlay.getBounds().x + 50,
+            y: overlay.getBounds().y + 50,
             width: 200,
             height: 120,
             show: true,
           });
-          other.show();
-          other.moveTop();
-          const otherId = other.getNativeWindowHandle().readUInt32LE(0);
-          await wait(() => {
-            const stacking = execFileSync(
-              "xprop",
-              ["-root", "_NET_CLIENT_LIST_STACKING"],
-              { encoding: "utf8" },
+          try {
+            const otherId = other.getNativeWindowHandle().readUInt32LE(0);
+            const aboveOther = () => {
+              const result = execFileSync(
+                "python3",
+                [
+                  path.join(__dirname, "x11-stacking.py"),
+                  String(xid),
+                  String(otherId),
+                ],
+                { encoding: "utf8" },
+              );
+              return JSON.parse(result).above;
+            };
+            other.show();
+            other.focus();
+            await wait(aboveOther);
+            other.setFullScreen(true);
+            await wait(() => other.isFullScreen());
+            other.focus();
+            const fullscreenAbove = () => {
+              const active = execFileSync(
+                "xprop",
+                ["-root", "_NET_ACTIVE_WINDOW"],
+                {
+                  encoding: "utf8",
+                },
+              );
+              const state = execFileSync(
+                "xprop",
+                ["-id", String(otherId), "_NET_WM_STATE"],
+                {
+                  encoding: "utf8",
+                },
+              );
+              return (
+                Number.parseInt(active.match(/0x[0-9a-f]+/)?.[0], 16) ===
+                  otherId &&
+                state.includes("_NET_WM_STATE_FULLSCREEN") &&
+                aboveOther()
+              );
+            };
+            await wait(fullscreenAbove);
+            // Reassert game focus/stacking, then test the overlay after remapping
+            // and after click-through is disabled as well.
+            for (const clickThrough of [true, false]) {
+              await win.webContents.executeJavaScript(`(async () => {
+                const state = await window.desktop.getOverlayState();
+                await window.desktop.saveOverlaySettings({ ...state.settings, enabled: false });
+                await window.desktop.saveOverlaySettings({ ...state.settings, enabled: true, clickThrough: ${clickThrough} });
+              })()`);
+              other.focus();
+              other.moveTop();
+              await wait(fullscreenAbove);
+            }
+            console.log(
+              "X11 stacking above normal and focused fullscreen windows verified, including remapping and click-through toggle",
             );
-            const ids =
-              stacking
-                .match(/0x[0-9a-f]+/g)
-                ?.map((id) => Number.parseInt(id, 16)) ?? [];
-            return (
-              ids.includes(otherId) && ids.indexOf(xid) > ids.indexOf(otherId)
-            );
-          });
-          other.destroy();
-          console.log(
-            "X11 ABOVE state and stacking above a newly raised normal window verified",
-          );
+          } finally {
+            other.destroy();
+          }
           await win.webContents.executeJavaScript(
             `window.desktop.saveOverlaySettings(${JSON.stringify(initial)})`,
           );

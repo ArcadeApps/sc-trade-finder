@@ -97,7 +97,7 @@ app.whenReady().then(async () => {
     // Apply placement after mapping too, so the window manager's initial
     // placement cannot override the monitor chosen in settings.
     overlayWin.setBounds(display.bounds);
-    overlayWin.setAlwaysOnTop(true, "screen-saver");
+    overlayWin.setAlwaysOnTop(true);
     if (overlayWin.isVisible()) overlayWin.moveTop();
     broadcastOverlay();
   }
@@ -194,8 +194,10 @@ app.whenReady().then(async () => {
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
-    // Keep this window managed by KWin/X11 so its ABOVE state is enforced.
-    // showInactive() and click-through avoid taking focus from the game.
+    // On Linux this creates an unmanaged X11 overlay. KWin places managed
+    // ABOVE windows below the active fullscreen game, regardless of moveTop().
+    // The overlay only displays widgets and never needs keyboard focus.
+    focusable: process.platform !== "linux",
     hasShadow: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),

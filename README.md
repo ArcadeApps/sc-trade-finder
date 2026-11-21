@@ -39,7 +39,7 @@ Open **Settings → Overlay** to configure the separate transparent widget overl
 - Click-through is enabled by default so mouse input reaches the game. Disabling it captures mouse input across the selected monitor; use the shortcut to restore click-through.
 - Closing or minimizing the companion keeps the overlay running. Use the tray menu's **Quit SC Trade Finder** to close both windows and exit.
 
-The overlay uses an always-on-top window; the companion is a normal desktop window. On Linux desktops with an X11 display available, the app defaults to X11 (XWayland on a Wayland session). Native Wayland does not support the Electron positioning and always-on-top APIs used by the overlay. XWayland must be installed and enabled on Wayland desktops. An explicit `--ozone-platform` argument overrides this default, but native Wayland cannot provide these overlay controls. Borderless/windowed game mode is the recommended starting point; stacking above an exclusive fullscreen game still depends on the compositor. This version does not inject into the game. Experimental location detection reads Game.log only; Auto mode follows the last recognized location, which may be stale during travel.
+The overlay uses an always-on-top window; the companion is a normal desktop window. On Linux/X11, the overlay is non-focusable and unmanaged so KWin can display it above an active fullscreen game; a normal managed “Keep Above” window sits below KWin’s active fullscreen layer. The overlay does not accept keyboard focus and may appear on all virtual desktops. On Linux desktops with an X11 display available, the app defaults to X11 (XWayland on a Wayland session). Native Wayland does not support the Electron positioning and always-on-top APIs used by the overlay. XWayland must be installed and enabled on Wayland desktops. An explicit `--ozone-platform` argument overrides this default, but native Wayland cannot provide these overlay controls. Fullscreen stacking is verified against a focused Electron test window on KWin; Star Citizen and other compositors still need in-game verification. If your compositor still covers the overlay, try borderless/windowed game mode. This version does not inject into the game. Experimental location detection reads Game.log only; Auto mode follows the last recognized location, which may be stale during travel.
 
 ## Experimental game log location
 
@@ -75,7 +75,8 @@ env -u ELECTRON_RUN_AS_NODE npx electron scripts/tray-smoke.cjs
 env -u ELECTRON_RUN_AS_NODE npx electron scripts/log-smoke.cjs
 # Overlay settings, persistence, monitor fallback, and live widget updates
 env -u ELECTRON_RUN_AS_NODE npx electron scripts/overlay-smoke.cjs
-# Optional: actual desktop monitors and X11 window-manager stacking (briefly shows test windows)
+# Optional: actual monitors and stacking above a focused fullscreen test window
+# Requires xprop, Python 3, and libX11; briefly shows test windows
 env -u ELECTRON_RUN_AS_NODE npx electron scripts/overlay-smoke.cjs --ozone-platform=x11 --live
 # Optional: network-dependent, hidden Electron renderer + OCR smoke test
 env -u ELECTRON_RUN_AS_NODE npx electron scripts/smoke.cjs
