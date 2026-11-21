@@ -7,6 +7,10 @@ export interface Terminal {
   id_orbit?: number;
   id_planet?: number;
   orbit_name?: string | null;
+  city_name?: string | null;
+  space_station_name?: string | null;
+  outpost_name?: string | null;
+  displayname?: string | null;
   is_available_live: number;
   is_available: number;
   is_nqa: number;

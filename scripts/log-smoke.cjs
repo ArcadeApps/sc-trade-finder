@@ -3,6 +3,10 @@ const { app } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
+const { spawn } = require("node:child_process");
+// A harmless stand-in visible through the same /proc detection as Wine.
+const game = spawn("/bin/bash", ["-c", "exec -a StarCitizen.exe sleep 60"]);
+process.on("exit", () => game.kill());
 app.commandLine.appendSwitch("ozone-platform", "headless");
 app.commandLine.appendSwitch("disable-gpu");
 const event = (name) =>

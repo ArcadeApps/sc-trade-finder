@@ -500,14 +500,19 @@ export function OverlayView() {
               {id === "location" && (
                 <>
                   <strong>
-                    {data?.gameLog?.session === "offline" ? "Offline · " : ""}
+                    {data?.gameLog?.session === "offline" &&
+                    data.gameLog.status !== "game-not-running"
+                      ? "Offline · "
+                      : ""}
                     {locationLabel(data?.gameLog ?? null)}
                   </strong>
                   <p>
                     {data?.gameLog?.error ||
-                      (data?.gameLog?.observedAt
-                        ? `Last detected ${new Date(data.gameLog.observedAt).toLocaleTimeString()}`
-                        : "Configure Game.log in settings.")}
+                      (data?.gameLog?.status === "game-not-running"
+                        ? "Game.log monitoring paused"
+                        : data?.gameLog?.observedAt
+                          ? `Last detected ${new Date(data.gameLog.observedAt).toLocaleTimeString()}`
+                          : "Configure Game.log in settings.")}
                   </p>
                 </>
               )}

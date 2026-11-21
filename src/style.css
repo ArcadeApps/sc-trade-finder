@@ -11,7 +11,7 @@
   background: #090e14;
   font-synthesis: none;
   font-weight: 400;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1.005));
   color-scheme: dark;
 }
 * {
@@ -75,6 +75,7 @@ input {
   width: 100%;
 }
 .shell {
+  font-size: calc(13px * var(--font-scale, 1.005));
   display: flex;
   flex-direction: column;
   background:
@@ -102,7 +103,7 @@ input {
   align-items: center;
   gap: 10px;
   letter-spacing: 1.6px;
-  font-size: 13px;
+  font-size: calc(13px * var(--heading-scale, var(--font-scale, 1.005)));
 }
 .brand strong span {
   font-weight: 400;
@@ -117,7 +118,7 @@ input {
 }
 .alpha {
   font:
-    9px ui-monospace,
+    calc(9px * var(--supporting-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   color: #7b8a98;
   border: 1px solid #2b3540;
@@ -136,7 +137,7 @@ input {
 }
 .desktop-label {
   font:
-    9px ui-monospace,
+    calc(9px * var(--supporting-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   letter-spacing: 1.5px;
   color: #607786;
@@ -159,7 +160,7 @@ main {
 }
 .eyebrow {
   font:
-    10px ui-monospace,
+    calc(10px * var(--heading-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   letter-spacing: 1.4px;
   color: #92a5b4;
@@ -180,7 +181,7 @@ main {
   background: #aabbca;
 }
 h1 {
-  font-size: 29px;
+  font-size: calc(29px * var(--heading-scale, var(--font-scale, 1.005)));
   font-weight: 550;
   letter-spacing: -1px;
   margin: 11px 0 6px;
@@ -191,14 +192,14 @@ h1 > span {
 .page-heading p {
   color: #7f929f;
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1.005));
 }
 .secondary {
   border: 1px solid #344350;
   background: #17222c;
   border-radius: 6px;
   padding: 10px 13px;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
 }
 .primary {
   background: #5de4bc;
@@ -228,7 +229,7 @@ h1 > span {
 }
 .config-panel label {
   font:
-    9px ui-monospace,
+    calc(9px * var(--heading-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   letter-spacing: 1px;
   display: flex;
@@ -237,13 +238,50 @@ h1 > span {
   color: #8c9fae;
   margin-bottom: 10px;
 }
-.location-field label > span {
-  font-size: 8px;
+.location-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.config-panel .location-heading label {
+  margin-bottom: 0;
+}
+.location-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: ui-monospace, monospace;
+  font-size: calc(8px * var(--font-scale, 1.005));
   color: #60d4b4;
   background: #203c37;
+  border: 1px solid #346057;
   border-radius: 3px;
-  padding: 3px 5px;
-  margin-left: auto;
+  padding: 4px 5px;
+  cursor: pointer;
+}
+.location-mode:focus-visible {
+  outline: 2px solid #60d4b4;
+  outline-offset: 3px;
+}
+.location-mode-track {
+  width: 20px;
+  height: 11px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #0c171b;
+}
+.location-mode-track > span {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8c9fae;
+}
+.location-mode[aria-checked="true"] .location-mode-track > span {
+  transform: translateX(9px);
+  background: #60d4b4;
 }
 .select-wrap {
   position: relative;
@@ -260,7 +298,7 @@ h1 > span {
   padding: 6px 20px 6px 0;
   background: none;
   border: none;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1.005));
   font-weight: 550;
 }
 .select-wrap svg {
@@ -272,7 +310,7 @@ h1 > span {
 }
 .config-panel small {
   color: #6c8394;
-  font-size: 10px;
+  font-size: calc(10px * var(--supporting-scale, var(--font-scale, 1.005)));
   display: block;
   margin-top: 7px;
 }
@@ -282,7 +320,7 @@ h1 > span {
   gap: 8px;
 }
 .input-field input {
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1.005));
   padding: 3px 0;
   background: none;
   border: 0;
@@ -291,7 +329,7 @@ h1 > span {
 }
 .input-field > div > span {
   font:
-    10px ui-monospace,
+    calc(10px * var(--supporting-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   color: #7c91a0;
 }
@@ -303,7 +341,7 @@ h1 > span {
   gap: 10px;
 }
 h2 {
-  font-size: 13px;
+  font-size: calc(13px * var(--heading-scale, var(--font-scale, 1.005)));
   font-weight: 550;
   margin: 0;
   display: flex;
@@ -318,7 +356,7 @@ h2 {
   align-items: center;
   gap: 6px;
   color: #92a4b2;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
 }
 .checkbox input,
 .review-check input {
@@ -338,7 +376,7 @@ h2 {
 }
 .tag {
   font:
-    8px ui-monospace,
+    calc(8px * var(--heading-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   letter-spacing: 1.3px;
   color: #70e2be;
@@ -365,13 +403,13 @@ h2 {
   box-shadow: inset 0 0 17px #6edaa30a;
 }
 .commodity h2 {
-  font-size: 26px;
+  font-size: calc(26px * var(--heading-scale, var(--font-scale, 1.005)));
   font-weight: 550;
   letter-spacing: -0.7px;
   margin-bottom: 5px;
 }
 .commodity span {
-  font-size: 10px;
+  font-size: calc(10px * var(--supporting-scale, var(--font-scale, 1.005)));
   color: #8eaaa2;
 }
 .journey {
@@ -384,7 +422,7 @@ h2 {
   min-width: 0;
 }
 .journey strong {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1.005));
   font-weight: 500;
   display: block;
   line-height: 1.5;
@@ -393,7 +431,7 @@ h2 {
   display: block;
   color: #8ba29d;
   font:
-    10px ui-monospace,
+    calc(10px * var(--supporting-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   margin-top: 5px;
 }
@@ -403,7 +441,7 @@ h2 {
   gap: 6px;
   color: #658e81;
   font:
-    8px ui-monospace,
+    calc(8px * var(--heading-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   letter-spacing: 1px;
   margin-bottom: 8px;
@@ -423,11 +461,11 @@ h2 {
   background: #182f2426;
 }
 .profit-panel .eyebrow {
-  font-size: 8px;
+  font-size: calc(8px * var(--heading-scale, var(--font-scale, 1.005)));
   color: #82b6a3;
 }
 .profit-value {
-  font-size: 36px;
+  font-size: calc(36px * var(--profit-scale, var(--font-scale, 1.005)));
   letter-spacing: -1px;
   color: #66e6bd;
   margin: 13px 0 1px;
@@ -436,7 +474,7 @@ h2 {
 }
 .unit {
   color: #739f8e;
-  font-size: 10px;
+  font-size: calc(10px * var(--supporting-scale, var(--font-scale, 1.005)));
 }
 .margin {
   display: flex;
@@ -448,15 +486,16 @@ h2 {
   padding: 5px 7px;
   border-radius: 4px;
   width: fit-content;
-  font-size: 9px;
+  font-size: calc(9px * var(--supporting-scale, var(--font-scale, 1.005)));
   margin: 14px 0;
 }
 dl {
   margin: 19px 0 0;
-  font-size: 10px;
+  font-size: calc(10px * var(--supporting-scale, var(--font-scale, 1.005)));
 }
 dl > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 7px;
   margin-top: 9px;
@@ -465,12 +504,12 @@ dt {
   color: #91a99d;
 }
 dd {
-  margin: 0;
+  margin: 0 0 0 auto;
   color: #b6c9bf;
   font-variant-numeric: tabular-nums;
 }
 dd span {
-  font-size: 8px;
+  font-size: calc(8px * var(--supporting-scale, var(--font-scale, 1.005)));
   color: #6d9482;
 }
 .route-footer {
@@ -481,22 +520,23 @@ dd span {
   justify-content: space-between;
   gap: 12px;
   color: #7c9c8e;
-  font-size: 9px;
+  font-size: calc(9px * var(--supporting-scale, var(--font-scale, 1.005)));
   background: #0e1d1a4a;
 }
 .route-footer span {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 .muted {
   color: #7e93a3;
-  font-size: 10px;
+  font-size: calc(10px * var(--supporting-scale, var(--font-scale, 1.005)));
   line-height: 1.6;
 }
 .count {
   font:
-    9px ui-monospace,
+    calc(9px * var(--supporting-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   background: #1f2b36;
   padding: 3px 6px;
@@ -518,7 +558,7 @@ table {
 }
 th {
   font:
-    8px ui-monospace,
+    calc(8px * var(--heading-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   color: #7f94a5;
   letter-spacing: 0.6px;
@@ -535,7 +575,7 @@ th svg {
 td {
   padding: 12px 16px;
   border-top: 1px solid #222e3a;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
   font-variant-numeric: tabular-nums;
 }
 tbody tr {
@@ -564,14 +604,14 @@ tbody tr.selected td:first-child {
   gap: 5px;
 }
 .route-choice strong {
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
   font-weight: 500;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .route-choice small {
-  font-size: 9px;
+  font-size: calc(9px * var(--supporting-scale, var(--font-scale, 1.005)));
   color: #8fa5b5;
 }
 .route-choice small > span {
@@ -586,22 +626,22 @@ tbody tr.selected td:first-child {
 }
 .dim {
   color: #5b7081;
-  font-size: 9px;
+  font-size: calc(9px * var(--supporting-scale, var(--font-scale, 1.005)));
 }
 .profit-cell {
   text-align: right;
   color: #65dcba;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1.005));
 }
 .profit-cell small {
   display: block;
   color: #729a8d;
-  font-size: 8px;
+  font-size: calc(8px * var(--supporting-scale, var(--font-scale, 1.005)));
   margin-top: 5px;
 }
 .local-badge {
   font:
-    7px ui-monospace,
+    calc(7px * var(--supporting-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   color: #e3be77;
   background: #b98c2426;
@@ -626,17 +666,17 @@ tbody tr.selected td:first-child {
   color: #5c8390;
 }
 .data-strip strong {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
   font-weight: 500;
   color: #a9b9c4;
 }
 .data-strip p {
   color: #5d788b;
-  font-size: 9px;
+  font-size: calc(9px * var(--supporting-scale, var(--font-scale, 1.005)));
   margin: 5px 0 0;
 }
 .text-button {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
   color: #8ca6b7;
   white-space: nowrap;
 }
@@ -649,7 +689,7 @@ footer {
   background: #0a1118;
   color: #647d8e;
   font:
-    9px ui-monospace,
+    calc(9px * var(--supporting-scale, var(--font-scale, 1.005))) ui-monospace,
     monospace;
   gap: 12px;
 }
@@ -674,7 +714,7 @@ footer button {
   border-radius: 5px;
   color: #c5ddd3;
   line-height: 1.6;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
   margin: 0 0 15px;
   display: flex;
   justify-content: space-between;
@@ -701,24 +741,24 @@ footer button {
   gap: 12px;
 }
 .empty-state h2 {
-  font-size: 18px;
+  font-size: calc(18px * var(--heading-scale, var(--font-scale, 1.005)));
   color: #ced9e1;
 }
 .empty-state p {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1.005));
   line-height: 1.7;
   max-width: 440px;
   margin: 0;
   color: #829aab;
 }
 .table-empty {
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
   text-align: center;
   padding: 18px;
   color: #76909f;
 }
 .table-note {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
   color: #6b8595;
   text-align: right;
 }
@@ -752,12 +792,12 @@ footer button {
   margin-bottom: 15px;
 }
 .modal-heading h2 {
-  font-size: 21px;
+  font-size: calc(21px * var(--heading-scale, var(--font-scale, 1.005)));
   letter-spacing: -0.5px;
   margin-top: 9px;
 }
 .modal-heading .eyebrow {
-  font-size: 8px;
+  font-size: calc(8px * var(--heading-scale, var(--font-scale, 1.005)));
   color: #6ad1b2;
 }
 .upload {
@@ -775,18 +815,18 @@ footer button {
 }
 .upload input {
   max-width: 260px;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
 }
 .upload span {
   color: #7d9c90;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
 }
 .upload.busy {
   pointer-events: none;
   opacity: 0.7;
 }
 .privacy {
-  font-size: 10px;
+  font-size: calc(10px * var(--supporting-scale, var(--font-scale, 1.005)));
   color: #77919f;
   line-height: 1.6;
 }
@@ -805,13 +845,13 @@ footer button {
 }
 .ocr-result details {
   color: #8ca6b6;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
 }
 .ocr-result pre {
   white-space: pre-wrap;
   max-height: 160px;
   overflow: auto;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
 }
 .review-grid {
   display: grid;
@@ -822,7 +862,7 @@ footer button {
 .review-grid label,
 .observed-label {
   font:
-    9px ui-monospace,
+    calc(9px * var(--font-scale, 1.005)) ui-monospace,
     monospace;
   color: #8ea5b6;
   letter-spacing: 0.6px;
@@ -833,7 +873,7 @@ footer button {
 .review-grid select,
 .review-grid input {
   font:
-    12px ui-sans-serif,
+    calc(12px * var(--font-scale, 1.005)) ui-sans-serif,
     system-ui;
 }
 .candidates {
@@ -842,7 +882,7 @@ footer button {
   flex-wrap: wrap;
   align-items: center;
   margin: 12px 0;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
   color: #7c96a5;
 }
 .candidates button {
@@ -855,14 +895,14 @@ footer button {
   max-width: 280px;
   letter-spacing: 0;
   font:
-    12px ui-sans-serif,
+    calc(12px * var(--font-scale, 1.005)) ui-sans-serif,
     system-ui;
 }
 .review-check {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
   line-height: 1.7;
   color: #b4c4ce;
   margin-top: 18px;
@@ -887,7 +927,7 @@ footer button {
   gap: 12px;
   border-top: 1px solid #2b3a47;
   padding: 13px 0;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
 }
 .observation > div {
   flex: 1;
@@ -895,7 +935,7 @@ footer button {
 .observation small {
   display: block;
   color: #8299a9;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
   margin-top: 6px;
 }
 .spin svg {
@@ -916,7 +956,7 @@ footer button {
   display: none;
 }
 .compact h1 {
-  font-size: 22px;
+  font-size: calc(22px * var(--heading-scale, var(--font-scale, 1.005)));
 }
 .compact .page-heading {
   margin-bottom: 18px;
@@ -928,27 +968,27 @@ footer button {
   padding: 0 10px;
 }
 .compact .config-panel label {
-  font-size: 7px;
+  font-size: calc(7px * var(--heading-scale, var(--font-scale, 1.005)));
   letter-spacing: 0;
 }
-.compact .location-field label > span {
-  display: none;
+.compact .location-mode {
+  font-size: calc(7px * var(--font-scale, 1.005));
 }
 .compact .select-wrap select {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1.005));
 }
 .compact .profit-value {
-  font-size: 29px;
+  font-size: calc(29px * var(--profit-scale, var(--font-scale, 1.005)));
 }
 .compact .route-main,
 .compact .profit-panel {
   padding: 16px;
 }
 .compact .commodity h2 {
-  font-size: 21px;
+  font-size: calc(21px * var(--heading-scale, var(--font-scale, 1.005)));
 }
 .compact .route-footer {
-  font-size: 8px;
+  font-size: calc(8px * var(--supporting-scale, var(--font-scale, 1.005)));
 }
 .compact footer > span:last-child {
   display: none;
@@ -978,7 +1018,7 @@ footer button {
     gap: 12px;
   }
   h1 {
-    font-size: 24px;
+    font-size: calc(24px * var(--heading-scale, var(--font-scale, 1.005)));
   }
   .config-panel {
     grid-template-columns: 1fr 1fr;
@@ -996,14 +1036,14 @@ footer button {
     grid-template-columns: 1.4fr 1fr;
   }
   .profit-value {
-    font-size: 28px;
+    font-size: calc(28px * var(--profit-scale, var(--font-scale, 1.005)));
   }
   .route-main,
   .profit-panel {
     padding: 17px;
   }
   .commodity h2 {
-    font-size: 21px;
+    font-size: calc(21px * var(--heading-scale, var(--font-scale, 1.005)));
   }
   .route-footer {
     flex-direction: column;
@@ -1014,17 +1054,17 @@ footer button {
     line-height: 1.6;
   }
   footer > span:last-child {
-    font-size: 8px;
+    font-size: calc(8px * var(--supporting-scale, var(--font-scale, 1.005)));
   }
   .section-heading .muted {
-    font-size: 9px;
+    font-size: calc(9px * var(--supporting-scale, var(--font-scale, 1.005)));
   }
   td,
   th {
     padding: 10px;
   }
   .config-panel label {
-    font-size: 8px;
+    font-size: calc(8px * var(--heading-scale, var(--font-scale, 1.005)));
   }
 }
 @media (max-width: 560px) {
@@ -1076,7 +1116,7 @@ footer button {
     padding: 10px;
   }
   .modal-heading h2 {
-    font-size: 18px;
+    font-size: calc(18px * var(--heading-scale, var(--font-scale, 1.005)));
   }
   .ocr-result {
     grid-template-columns: 100px 1fr;
@@ -1088,10 +1128,10 @@ footer button {
     align-items: flex-start;
   }
   .checkbox {
-    font-size: 9px;
+    font-size: calc(9px * var(--font-scale, 1.005));
   }
   .config-panel label {
-    font-size: 8px;
+    font-size: calc(8px * var(--heading-scale, var(--font-scale, 1.005)));
   }
 }
 
@@ -1112,12 +1152,12 @@ footer button {
 }
 .location-status strong {
   display: block;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
   overflow-wrap: anywhere;
 }
 .location-status span {
   display: block;
-  font-size: 10px;
+  font-size: calc(10px * var(--supporting-scale, var(--font-scale, 1.005)));
   color: #8ca6b7;
   margin-top: 4px;
 }
@@ -1208,7 +1248,7 @@ footer button {
   width: 100%;
   text-align: center;
   color: #71818d;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1.005));
   pointer-events: none;
 }
 .preview-widget {
@@ -1219,7 +1259,7 @@ footer button {
   border: 1px solid #587482;
   border-radius: 5px;
   background: #111e29;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
   cursor: pointer;
   touch-action: none;
 }
@@ -1245,6 +1285,9 @@ footer button {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+.overlay-document {
+  --font-scale: 1;
 }
 .overlay-document,
 .overlay-document body,
@@ -1272,17 +1315,17 @@ footer button {
   overflow-wrap: anywhere;
 }
 .live-widget h2 {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1.005));
   text-transform: uppercase;
   letter-spacing: 1.3px;
   color: #92a8b9;
   margin: 0 0 12px;
 }
 .live-widget strong {
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1.005));
 }
 .live-widget p {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1.005));
   line-height: 1.5;
   color: #a9bdca;
   margin: 8px 0 0;
@@ -1291,7 +1334,7 @@ footer button {
   display: block;
   color: #5ce6c0;
   margin-top: 12px;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1.005));
 }
 @media (max-width: 700px) {
   .overlay-options,
@@ -1302,4 +1345,22 @@ footer button {
   .widget-toggles {
     grid-template-columns: 1fr;
   }
+}
+
+.font-scale-control {
+  max-width: 480px;
+  margin: 24px 0;
+}
+.font-scale-control input[type="range"] {
+  padding: 8px 0;
+  accent-color: #5ce6c0;
+}
+.font-scale-limits {
+  display: flex;
+  justify-content: space-between;
+  color: #8fa6b6;
+  margin: 8px 0 20px;
+}
+.settings-tabs {
+  flex-wrap: wrap;
 }

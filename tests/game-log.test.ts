@@ -38,15 +38,82 @@ test("inventory events track names, invalidate a departed location, and mark dis
   assert.equal(parser.state.observedAt, null);
 });
 
+test("monitoring waits for the game, clears state on exit, and resumes on launch", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "sc-process-log-test-"));
+  const file = path.join(directory, "Game.log");
+  let running = false;
+  const watcher = new GameLogWatcher(
+    () => {},
+    60_000,
+    async () => running,
+  );
+  async function poll() {
+    await watcher.poll(watcher.generation);
+    clearTimeout(watcher.timer);
+  }
+  try {
+    // Even an invalid path must not be opened while the game is closed.
+    watcher.start(file);
+    await new Promise((resolve) => setImmediate(resolve));
+    clearTimeout(watcher.timer);
+    assert.equal(watcher.snapshot().status, "game-not-running");
+    assert.equal(watcher.snapshot().error, null);
+    await writeFile(file, event("Nyx_Levski"));
+    await poll();
+    assert.equal(watcher.offset, 0);
+    assert.equal(watcher.snapshot().location, null);
+    running = true;
+    await poll();
+    assert.equal(watcher.snapshot().status, "watching");
+    assert.equal(watcher.snapshot().location, "Nyx_Levski");
+    running = false;
+    await poll();
+    assert.equal(watcher.snapshot().status, "game-not-running");
+    assert.equal(watcher.snapshot().session, "offline");
+    assert.equal(watcher.snapshot().location, null);
+    assert.equal(watcher.snapshot().observedAt, null);
+    await writeFile(file, event("RR_ARC_L1"));
+    running = true;
+    await poll();
+    assert.equal(watcher.snapshot().location, "RR_ARC_L1");
+  } finally {
+    watcher.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("a stopped watcher ignores an outstanding process check", async () => {
+  let resolveCheck!: (running: boolean) => void;
+  const check = new Promise<boolean>((resolve) => {
+    resolveCheck = resolve;
+  });
+  const watcher = new GameLogWatcher(
+    () => {},
+    15,
+    () => check,
+  );
+  watcher.start("/should-not-be-opened/Game.log");
+  watcher.start("");
+  resolveCheck(true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(watcher.snapshot().status, "unconfigured");
+  assert.equal(watcher.snapshot().error, null);
+  watcher.stop();
+});
+
 test("tailer reads startup history, partial appends, rotation, truncation, missing files and path changes", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "sc-log-test-"));
   const file = path.join(directory, "Game.log");
   const states: any[] = [];
   let notify = () => {};
-  const watcher = new GameLogWatcher((state: any) => {
-    states.push(state);
-    notify();
-  }, 15);
+  const watcher = new GameLogWatcher(
+    (state: any) => {
+      states.push(state);
+      notify();
+    },
+    15,
+    async () => true,
+  );
   async function waitFor(predicate: (state: any) => boolean) {
     if (predicate(states.at(-1))) return;
     await new Promise<void>((resolve, reject) => {

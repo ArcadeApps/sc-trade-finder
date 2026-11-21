@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { terminalOrbit } from "../src/locations.ts";
+import { detectedLocationTerminals, terminalOrbit } from "../src/locations.ts";
+import { locationLabel, type GameLogState } from "../src/game-log.ts";
 import type { Terminal } from "../src/trading.ts";
 
 const planet: Terminal = {
@@ -61,5 +62,74 @@ test("other orbits and systems stay distinct; missing planet metadata stays usab
       id_orbit: 888,
     }).label,
     "Stanton / Unknown Lagrange Point 1",
+  );
+});
+
+test("detected cities and stations match market metadata without guessing a terminal", () => {
+  const city = { ...planet, city_name: "Area 18" };
+  const station = {
+    ...planet,
+    id: 2,
+    name: "Admin - ARC-L1",
+    space_station_name: "ARC-L1 Wide Forest Station",
+    orbit_name: "ArcCorp Lagrange Point 1",
+    id_orbit: 326,
+  };
+  assert.deepEqual(detectedLocationTerminals([city, station], "Area18"), [
+    city,
+  ]);
+  assert.deepEqual(
+    detectedLocationTerminals([city, station], "ARC-L1 Wide Forest Station"),
+    [station],
+  );
+  assert.equal(terminalOrbit(city).key, terminalOrbit(station).key);
+  assert.deepEqual(detectedLocationTerminals([city, station], "ARC-L"), []);
+  assert.deepEqual(detectedLocationTerminals([city, station], null), []);
+  const secondCityTerminal = { ...city, id: 3, name: "Other terminal" };
+  assert.deepEqual(
+    detectedLocationTerminals([city, secondCityTerminal, station], "Area18"),
+    [city, secondCityTerminal],
+  );
+});
+
+test("numeric and aliased log locations select the same station and follow new detections", () => {
+  const delta = {
+    ...planet,
+    id: 855,
+    name: "Admin - People's Service Station Delta",
+    star_system_name: "Nyx",
+    space_station_name: "People's Service Station Delta",
+  };
+  const levski = {
+    ...planet,
+    id: 778,
+    name: "Levski",
+    star_system_name: "Nyx",
+  };
+  const terminals = [delta, levski];
+  const state: GameLogState = {
+    path: "/Game.log",
+    status: "watching",
+    location: null,
+    locationId: "1123010922",
+    observedAt: null,
+    session: "online",
+    error: null,
+  };
+  assert.deepEqual(detectedLocationTerminals(terminals, locationLabel(state)), [
+    delta,
+  ]);
+  state.location = "AsteroidClusterBase_Nyx_Social_Keeger_002";
+  assert.deepEqual(detectedLocationTerminals(terminals, locationLabel(state)), [
+    delta,
+  ]);
+  state.location = "Nyx_Levski";
+  assert.deepEqual(detectedLocationTerminals(terminals, locationLabel(state)), [
+    levski,
+  ]);
+  state.location = "Unknown";
+  assert.deepEqual(
+    detectedLocationTerminals(terminals, locationLabel(state)),
+    [],
   );
 });

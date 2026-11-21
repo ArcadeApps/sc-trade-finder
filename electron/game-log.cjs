@@ -1,4 +1,5 @@
 const fs = require("node:fs/promises");
+const { isStarCitizenRunning } = require("./game-process.cjs");
 const {
   locationNames,
   locationAliases,
@@ -90,9 +91,10 @@ class LocationParser {
 
 // Polling also works on Proton paths and when the game replaces Game.log.
 class GameLogWatcher {
-  constructor(onChange, interval = 1000) {
+  constructor(onChange, interval = 1000, isGameRunning = isStarCitizenRunning) {
     this.onChange = onChange;
     this.interval = interval;
+    this.isGameRunning = isGameRunning;
     this.stop();
   }
   stop() {
@@ -135,6 +137,15 @@ class GameLogWatcher {
   async poll(generation) {
     let handle;
     try {
+      if (generation !== this.generation) return;
+      const running = await this.isGameRunning();
+      if (generation !== this.generation) return;
+      if (!running) {
+        this.reset();
+        this.parser.state.session = "offline";
+        this.publish("game-not-running");
+        return;
+      }
       handle = await fs.open(this.path, "r");
       const stat = await handle.stat();
       if (!stat.isFile())

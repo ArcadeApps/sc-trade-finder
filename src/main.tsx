@@ -33,7 +33,7 @@ import {
   type Route,
 } from "./trading";
 import { fetchMarket, readStored, saveStored } from "./market";
-import { terminalOrbit } from "./locations";
+import { detectedLocationTerminals, terminalOrbit } from "./locations";
 import { locationLabel, type GameLogState } from "./game-log";
 import {
   OverlaySettingsTab,
@@ -42,6 +42,8 @@ import {
   type OverlayState,
   type OverlayData,
 } from "./overlay";
+import { AppearanceSettingsTab } from "./appearance";
+import { normalizeFontScales, type FontScales } from "./appearance-settings";
 import "./style.css";
 declare global {
   interface Window {
@@ -64,6 +66,18 @@ const number = (v: number) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(v);
 function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fontScales, setFontScales] = useState(() =>
+    normalizeFontScales(
+      readStored("fontScales", null),
+      readStored("fontScale", null),
+    ),
+  );
+  const [fontScaleSaved, setFontScaleSaved] = useState(true);
+  function updateFontScale(value: FontScales) {
+    const next = normalizeFontScales(value);
+    setFontScales(next);
+    setFontScaleSaved(saveStored("fontScales", next));
+  }
   const [gameLog, setGameLog] = useState<GameLogState | null>(null);
   useEffect(() => {
     const desktop = window.desktop;
@@ -102,9 +116,16 @@ function App() {
   const [observations, setObservations] = useState<Observation[]>(() =>
     readStored("observations", []),
   );
-  const [originId, setOriginId] = useState<number>(() =>
+  const [manualOriginId, setOriginId] = useState<number>(() =>
     readStored("origin", 0),
   );
+  const [locationMode, setLocationMode] = useState<"manual" | "auto">(() =>
+    readStored<"manual" | "auto">("locationMode", "manual") === "auto"
+      ? "auto"
+      : "manual",
+  );
+  const [autoTerminal, setAutoTerminal] = useState({ location: "", id: 0 });
+  const automaticLocation = locationMode === "auto";
   const [selectedOrbit, setSelectedOrbit] = useState<string>(() =>
     readStored("orbit", ""),
   );
@@ -142,10 +163,11 @@ function App() {
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
-    saveStored("origin", originId);
+    saveStored("origin", manualOriginId);
     saveStored("cargo", cargo);
     saveStored("budget", budget);
-  }, [originId, cargo, budget]);
+    saveStored("locationMode", locationMode);
+  }, [manualOriginId, cargo, budget, locationMode]);
   const terminals = useMemo(
     () =>
       market?.terminals
@@ -153,7 +175,24 @@ function App() {
         .sort((a, b) => a.name.localeCompare(b.name)) ?? [],
     [market],
   );
+  const detectedLocation =
+    gameLog && (gameLog.location || gameLog.locationId)
+      ? locationLabel(gameLog)
+      : null;
+  const detectedTerminals = useMemo(
+    () => detectedLocationTerminals(terminals, detectedLocation),
+    [terminals, detectedLocation],
+  );
+  const autoOriginId =
+    autoTerminal.location === detectedLocation &&
+    detectedTerminals.some((t) => t.id === autoTerminal.id)
+      ? autoTerminal.id
+      : detectedTerminals.length === 1
+        ? detectedTerminals[0].id
+        : 0;
+  const originId = automaticLocation ? autoOriginId : manualOriginId;
   const origin = terminals.find((t) => t.id === originId);
+  const manualOrigin = terminals.find((t) => t.id === manualOriginId);
   // Derive the orbit from a saved terminal to preserve existing location settings.
   const savedOrbitTerminal = terminals.find(
     (t) =>
@@ -162,11 +201,21 @@ function App() {
         t.id_orbit || t.orbit_name || t.planet_name || "Unspecified orbit",
       ]) === selectedOrbit,
   );
-  const currentOrbit = origin
-    ? terminalOrbit(origin).key
+  const manualOrbit = manualOrigin
+    ? terminalOrbit(manualOrigin).key
     : savedOrbitTerminal
       ? terminalOrbit(savedOrbitTerminal).key
       : selectedOrbit;
+  const detectedOrbits = new Set(
+    detectedTerminals.map((t) => terminalOrbit(t).key),
+  );
+  const currentOrbit = automaticLocation
+    ? origin
+      ? terminalOrbit(origin).key
+      : detectedOrbits.size === 1
+        ? detectedOrbits.values().next().value!
+        : ""
+    : manualOrbit;
   const orbits = useMemo(
     () =>
       Array.from(
@@ -179,12 +228,15 @@ function App() {
       ).sort((a, b) => a.label.localeCompare(b.label)),
     [terminals],
   );
-  const orbitTerminals = terminals.filter(
-    (t) => terminalOrbit(t).key === currentOrbit,
-  );
+  const orbitTerminals = automaticLocation
+    ? detectedTerminals
+    : terminals.filter((t) => terminalOrbit(t).key === currentOrbit);
   useEffect(() => {
-    saveStored("orbit", currentOrbit);
-  }, [currentOrbit]);
+    saveStored("orbit", manualOrbit);
+  }, [manualOrbit]);
+  useEffect(() => {
+    setSelected("");
+  }, [originId]);
   const routes = useMemo(
     () =>
       market
@@ -223,7 +275,17 @@ function App() {
     window.desktop?.action(compact ? "expand" : "compact");
   };
   return (
-    <div className={`shell ${compact ? "compact" : ""}`}>
+    <div
+      className={`shell ${compact ? "compact" : ""}`}
+      style={
+        {
+          "--font-scale": fontScales.body / 100,
+          "--heading-scale": fontScales.headings / 100,
+          "--supporting-scale": fontScales.supporting / 100,
+          "--profit-scale": fontScales.profit / 100,
+        } as React.CSSProperties
+      }
+    >
       <header className="titlebar">
         <div className="brand">
           <div className="brandmark">
@@ -269,6 +331,9 @@ function App() {
       <main>
         {settingsOpen ? (
           <SettingsPage
+            fontScales={fontScales}
+            fontScaleSaved={fontScaleSaved}
+            onFontScaleChange={updateFontScale}
             state={gameLog}
             onSaved={setGameLog}
             onBack={() => setSettingsOpen(false)}
@@ -310,20 +375,44 @@ function App() {
             )}
             <section className="config-panel">
               <div className="location-field">
-                <label htmlFor="orbit">
-                  <MapPin size={14} /> CURRENT ORBIT <span>MANUAL</span>
-                </label>
+                <div className="location-heading">
+                  <label htmlFor="orbit">
+                    <MapPin size={14} /> CURRENT ORBIT
+                  </label>
+                  <button
+                    type="button"
+                    className="location-mode"
+                    role="switch"
+                    aria-label="Use detected player location"
+                    aria-checked={automaticLocation}
+                    onClick={() =>
+                      setLocationMode(automaticLocation ? "manual" : "auto")
+                    }
+                  >
+                    <span className="location-mode-track">
+                      <span />
+                    </span>
+                    {automaticLocation ? "AUTO" : "MANUAL"}
+                  </button>
+                </div>
                 <div className="select-wrap">
                   <select
                     id="orbit"
                     value={currentOrbit}
+                    disabled={automaticLocation}
                     onChange={(e) => {
                       setSelectedOrbit(e.target.value);
                       setOriginId(0);
                       setSelected("");
                     }}
                   >
-                    <option value="">Select your current orbit</option>
+                    <option value="">
+                      {automaticLocation
+                        ? detectedTerminals.length
+                          ? "Choose a trade terminal below"
+                          : "Waiting for detected location"
+                        : "Select your current orbit"}
+                    </option>
                     {orbits.map((orbit) => (
                       <option key={orbit.key} value={orbit.key}>
                         {orbit.label}
@@ -339,14 +428,26 @@ function App() {
                   <select
                     id="location"
                     value={originId}
-                    disabled={!currentOrbit}
+                    disabled={
+                      automaticLocation
+                        ? !detectedTerminals.length
+                        : !currentOrbit
+                    }
                     onChange={(e) => {
-                      setOriginId(Number(e.target.value));
+                      if (automaticLocation) {
+                        setAutoTerminal({
+                          location: detectedLocation ?? "",
+                          id: Number(e.target.value),
+                        });
+                      } else {
+                        setOriginId(Number(e.target.value));
+                      }
                       setSelected("");
                     }}
                   >
                     <option value={0}>
-                      {currentOrbit
+                      {currentOrbit ||
+                      (automaticLocation && detectedTerminals.length)
                         ? "Select your trade terminal"
                         : "Choose an orbit first"}
                     </option>
@@ -360,17 +461,25 @@ function App() {
                   <ChevronDown size={16} />
                 </div>
                 <small>
-                  {origin
-                    ? [
-                        origin.star_system_name,
-                        origin.planet_name,
-                        origin.moon_name,
-                      ]
-                        .filter(Boolean)
-                        .join(" / ")
-                    : currentOrbit
-                      ? `${orbitTerminals.length} trade terminals in this orbit`
-                      : "Choose an orbit, then where you will buy cargo"}
+                  {automaticLocation
+                    ? !window.desktop
+                      ? "Auto location requires the desktop app"
+                      : !detectedLocation
+                        ? locationLabel(gameLog)
+                        : !detectedTerminals.length
+                          ? `${detectedLocation} · No matching trade terminal in market data`
+                          : `${detectedLocation} · Following player location${detectedTerminals.length > 1 ? " · Choose a trade terminal" : ""}`
+                    : origin
+                      ? [
+                          origin.star_system_name,
+                          origin.planet_name,
+                          origin.moon_name,
+                        ]
+                          .filter(Boolean)
+                          .join(" / ")
+                      : currentOrbit
+                        ? `${orbitTerminals.length} trade terminals in this orbit`
+                        : "Choose an orbit, then where you will buy cargo"}
                 </small>
               </div>
               <div className="input-field">
@@ -643,9 +752,11 @@ function App() {
           }
         >
           <strong>
-            {gameLog?.session === "offline"
-              ? "Offline · last detected: "
-              : "Last detected: "}
+            {gameLog?.status === "game-not-running"
+              ? ""
+              : gameLog?.session === "offline"
+                ? "Offline · last detected: "
+                : "Last detected: "}
             {locationLabel(gameLog)}
           </strong>
           <span>
@@ -656,13 +767,12 @@ function App() {
               (gameLog?.status === "watching"
                 ? "Watching Game.log"
                 : gameLog?.status === "waiting"
-                  ? "Opening Game.log…"
-                  : "")}
+                  ? "Checking for Star Citizen…"
+                  : gameLog?.status === "game-not-running"
+                    ? "Game.log monitoring paused"
+                    : "")}
           </span>
         </div>
-        <button className="text-button" onClick={() => setSettingsOpen(true)}>
-          Settings
-        </button>
       </div>
       <footer>
         <span>
@@ -776,15 +886,22 @@ function App() {
   );
 }
 function SettingsPage({
+  fontScales,
+  fontScaleSaved,
+  onFontScaleChange,
   state,
   onSaved,
   onBack,
 }: {
+  fontScales: FontScales;
+  fontScaleSaved: boolean;
+  onFontScaleChange: (value: FontScales) => void;
   state: GameLogState | null;
   onSaved: (state: GameLogState) => void;
   onBack: () => void;
 }) {
-  const [tab, setTab] = useState<"log" | "overlay">("log");
+  const tabs = ["appearance", "log", "overlay"] as const;
+  const [tab, setTab] = useState<(typeof tabs)[number]>("appearance");
   const [logPath, setLogPath] = useState(state?.path || "");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -828,7 +945,7 @@ function SettingsPage({
     <section className="settings-page">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">OVERLAY PREFERENCES</div>
+          <div className="eyebrow">APP PREFERENCES</div>
           <h1>
             Settings<span>.</span>
           </h1>
@@ -847,16 +964,29 @@ function SettingsPage({
           event.preventDefault();
           const next =
             event.key === "Home"
-              ? "log"
+              ? tabs[0]
               : event.key === "End"
-                ? "overlay"
-                : tab === "log"
-                  ? "overlay"
-                  : "log";
+                ? tabs[tabs.length - 1]
+                : tabs[
+                    (tabs.indexOf(tab) +
+                      (event.key === "ArrowRight" ? 1 : -1) +
+                      tabs.length) %
+                      tabs.length
+                  ];
           setTab(next);
           document.getElementById(`${next}-tab`)?.focus();
         }}
       >
+        <button
+          id="appearance-tab"
+          role="tab"
+          aria-selected={tab === "appearance"}
+          tabIndex={tab === "appearance" ? 0 : -1}
+          aria-controls="appearance-panel"
+          onClick={() => setTab("appearance")}
+        >
+          Appearance
+        </button>
         <button
           id="log-tab"
           role="tab"
@@ -879,6 +1009,18 @@ function SettingsPage({
         </button>
       </div>
       <div
+        id="appearance-panel"
+        role="tabpanel"
+        aria-labelledby="appearance-tab"
+        hidden={tab !== "appearance"}
+      >
+        <AppearanceSettingsTab
+          scales={fontScales}
+          saved={fontScaleSaved}
+          onChange={onFontScaleChange}
+        />
+      </div>
+      <div
         id="overlay-panel"
         role="tabpanel"
         aria-labelledby="overlay-tab"
@@ -894,8 +1036,8 @@ function SettingsPage({
       >
         <h2>Game log location</h2>
         <p>
-          Choose Star Citizen’s Game.log. The overlay reads the existing log
-          when it starts and follows new entries while it is open.
+          Choose Star Citizen’s Game.log. Monitoring starts automatically when
+          Star Citizen is running and pauses when the game exits.
         </p>
         <form onSubmit={save}>
           <label htmlFor="game-log-path">Full path to Game.log</label>
@@ -935,7 +1077,9 @@ function SettingsPage({
           {saved && (
             <p role="status">
               Settings saved.{" "}
-              {state?.path ? "Log watching started." : "Log watching disabled."}
+              {state?.path
+                ? "Log monitoring enabled; waiting for Star Citizen if it is closed."
+                : "Log watching disabled."}
             </p>
           )}
           {error && (
@@ -953,8 +1097,9 @@ function SettingsPage({
           Location is experimental and updates when the game logs inventory
           location events. Known identifiers use English game names; unknown
           identifiers are ignored until a recognized location is logged. The
-          last detected location may be stale during travel; trade terminal
-          selection stays manual.
+          last detected location may be stale during travel. Enable Auto beside
+          Current Orbit to follow it; choose a trade terminal when several are
+          available.
         </p>
         {state?.error && <p className="banner warning">{state.error}</p>}
       </div>
