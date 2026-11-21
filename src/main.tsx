@@ -22,17 +22,22 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import { createWorker } from "tesseract.js";
+import { createWorker, PSM } from "tesseract.js";
 import workerUrl from "tesseract.js/dist/worker.min.js?url";
 import {
   age,
-  priceCandidates,
   rankRoutes,
   type Market,
   type Observation,
   type Route,
 } from "./trading";
 import { fetchMarket, readStored, saveStored } from "./market";
+import {
+  detectScreenshotCommodities,
+  type OcrWord,
+  type ScreenshotContext,
+  type TradeSide,
+} from "./screenshot-import";
 import { detectedLocationTerminals, terminalOrbit } from "./locations";
 import { locationLabel, type GameLogState } from "./game-log";
 import {
@@ -800,21 +805,20 @@ function App() {
           market={market}
           originId={originId}
           onClose={() => setOcrOpen(false)}
-          onSave={(o) => {
+          onSave={(batch) => {
+            const replaced = new Set(
+              batch.map((o) => `${o.terminalId}:${o.commodityId}:${o.side}`),
+            );
             saveObservations([
               ...observations.filter(
-                (p) =>
-                  !(
-                    p.terminalId === o.terminalId &&
-                    p.commodityId === o.commodityId &&
-                    p.side === o.side
-                  ),
+                (o) =>
+                  !replaced.has(`${o.terminalId}:${o.commodityId}:${o.side}`),
               ),
-              o,
+              ...batch,
             ]);
             setOcrOpen(false);
             setNotice(
-              "Your reviewed price is now used in trade recommendations.",
+              `${batch.length} reviewed ${batch.length === 1 ? "price is" : "prices are"} now used in trade recommendations.`,
             );
           }}
         />
@@ -1107,6 +1111,17 @@ function SettingsPage({
   );
 }
 
+interface ImportRow {
+  id: string;
+  commodityId: number;
+  side: TradeSide;
+  price: string;
+  included: boolean;
+  source: "station" | "inventory" | "manual";
+  unavailable: boolean;
+  evidence: string;
+}
+
 function OcrDialog({
   market,
   originId,
@@ -1116,35 +1131,41 @@ function OcrDialog({
   market: Market;
   originId: number;
   onClose: () => void;
-  onSave: (o: Observation) => void;
+  onSave: (observations: Observation[]) => void;
 }) {
-  const [preview, setPreview] = useState(""),
-    [text, setText] = useState(""),
-    [progress, setProgress] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const [terminal, setTerminal] = useState(originId),
-    [commodity, setCommodity] = useState(0),
-    [side, setSide] = useState<"buy" | "sell">("buy"),
-    [price, setPrice] = useState(""),
-    [reviewed, setReviewed] = useState(false);
+  const [preview, setPreview] = useState("");
+  const [text, setText] = useState("");
+  const [progress, setProgress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [context, setContext] = useState<ScreenshotContext>("terminal");
+  const [stationSide, setStationSide] = useState<TradeSide>("buy");
+  const [scanData, setScanData] = useState<{
+    words: OcrWord[];
+    width: number;
+  } | null>(null);
+  const [rows, setRows] = useState<ImportRow[]>([]);
+  const [terminal, setTerminal] = useState(originId);
+  const [reviewed, setReviewed] = useState(false);
   const [observedAt, setObservedAt] = useState(() => {
     const d = new Date();
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 16);
   });
-  const mounted = useRef(true),
-    workerRef = useRef<Awaited<ReturnType<typeof createWorker>> | null>(null),
-    previewRef = useRef("");
-  useEffect(
-    () => () => {
+  const mounted = useRef(true);
+  const workerRef = useRef<Awaited<ReturnType<typeof createWorker>> | null>(
+    null,
+  );
+  const previewRef = useRef("");
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
       void workerRef.current?.terminate();
       URL.revokeObjectURL(previewRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
   const commodities = useMemo(
     () =>
       Array.from(
@@ -1154,7 +1175,47 @@ function OcrDialog({
       ).sort((a, b) => a[1].localeCompare(b[1])),
     [market],
   );
-  const candidates = useMemo(() => priceCandidates(text), [text]);
+  useEffect(() => {
+    if (!scanData) return;
+    setRows(
+      detectScreenshotCommodities(
+        scanData.words,
+        scanData.width,
+        commodities,
+        context,
+        stationSide,
+      ).map((item) => ({
+        ...item,
+        id: crypto.randomUUID(),
+        price: item.price === null ? "" : String(item.price),
+        included: item.price !== null && !item.unavailable,
+      })),
+    );
+    setReviewed(false);
+  }, [scanData, commodities, context, stationSide]);
+
+  function updateRow(id: string, changes: Partial<ImportRow>) {
+    setRows((current) =>
+      current.map((row) => (row.id === id ? { ...row, ...changes } : row)),
+    );
+    setReviewed(false);
+  }
+  function addRow() {
+    setRows((current) => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        commodityId: 0,
+        side: context === "inventory" ? "sell" : stationSide,
+        price: "",
+        included: true,
+        source: "manual",
+        unavailable: false,
+        evidence: "",
+      },
+    ]);
+    setReviewed(false);
+  }
   async function scan(file?: File) {
     if (!file) return;
     if (
@@ -1176,10 +1237,14 @@ function OcrDialog({
     setBusy(true);
     setError("");
     setText("");
-    setPrice("");
+    setScanData(null);
+    setRows([]);
     setReviewed(false);
     let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
     try {
+      const bitmap = await createImageBitmap(file);
+      const width = bitmap.width;
+      bitmap.close();
       worker = await createWorker("eng", 1, {
         workerPath: new URL(workerUrl, document.baseURI).href,
         corePath: new URL("./ocr/", document.baseURI).href,
@@ -1188,30 +1253,28 @@ function OcrDialog({
             setProgress(`${m.status} ${Math.round((m.progress ?? 0) * 100)}%`);
         },
       });
-      if (!mounted.current) {
-        await worker.terminate();
-        return;
-      }
-      workerRef.current = worker;
-      const result = await worker.recognize(file);
       if (!mounted.current) return;
-      const resultText = result.data.text;
-      setText(resultText);
-      const lower = resultText.toLowerCase();
-      const detected = commodities.find(([, name]) =>
-        lower.includes(name.toLowerCase()),
+      workerRef.current = worker;
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+      const result = await worker.recognize(file, {}, { blocks: true });
+      if (!mounted.current) return;
+      setText(result.data.text);
+      const words = (result.data.blocks ?? []).flatMap((block) =>
+        block.paragraphs.flatMap((paragraph) =>
+          paragraph.lines.flatMap((line) => line.words),
+        ),
       );
-      if (detected) setCommodity(detected[0]);
+      setScanData({ words, width });
+      const lower = result.data.text.toLowerCase();
       const detectedTerminal = [...market.terminals]
+        .filter((t) => t.is_available_live === 1 && t.is_available === 1)
         .sort((a, b) => b.name.length - a.name.length)
         .find((t) => lower.includes(t.name.toLowerCase()));
       if (detectedTerminal) setTerminal(detectedTerminal.id);
-      const values = priceCandidates(resultText);
-      if (values.length === 1) setPrice(String(values[0]));
     } catch (e) {
       if (mounted.current)
         setError(
-          `OCR failed: ${e instanceof Error ? e.message : "Could not read image"}. You can still enter the price manually.`,
+          `OCR failed: ${e instanceof Error ? e.message : "Could not read image"}. You can still add prices manually.`,
         );
     } finally {
       if (worker) await worker.terminate();
@@ -1222,31 +1285,88 @@ function OcrDialog({
       }
     }
   }
+  const selectedRows = rows.filter((row) => row.included);
+  const keys = selectedRows.map((row) => `${row.commodityId}:${row.side}`);
+  const duplicates = new Set(keys).size !== keys.length;
   const timestamp = new Date(observedAt).getTime();
   const valid =
-    terminal > 0 &&
-    commodity > 0 &&
-    Number(price) > 0 &&
-    Number.isFinite(Number(price)) &&
+    market.terminals.some(
+      (t) =>
+        t.id === terminal && t.is_available_live === 1 && t.is_available === 1,
+    ) &&
+    selectedRows.length > 0 &&
+    selectedRows.every(
+      (row) =>
+        commodities.some(([id]) => id === row.commodityId) &&
+        Number(row.price) > 0 &&
+        Number.isFinite(Number(row.price)),
+    ) &&
+    !duplicates &&
     Number.isFinite(timestamp) &&
     timestamp <= Date.now() + 60000 &&
     reviewed &&
     !busy;
   return (
     <div className="modal-backdrop">
-      <section className="modal ocr-modal">
+      <section
+        className="modal ocr-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ocr-title"
+      >
         <div className="modal-heading">
           <div>
             <span className="eyebrow">SCREENSHOT → MARKET INTELLIGENCE</span>
-            <h2>Update a terminal price</h2>
+            <h2 id="ocr-title">Import terminal prices</h2>
           </div>
           <button onClick={onClose} aria-label="Close screenshot import">
             <X size={20} />
           </button>
         </div>
         <p className="muted">
-          Read a trading terminal screenshot, then confirm one price per SCU.
-          Only the price changes; stock and demand remain from UEX.
+          Choose what your screenshot shows, then review all detected
+          commodities and save them together. Prices are aUEC per SCU; stock and
+          demand remain from UEX.
+        </p>
+        <div className="review-grid">
+          <label>
+            SCREENSHOT CONTEXT
+            <select
+              value={context}
+              disabled={busy}
+              onChange={(e) => {
+                setContext(e.target.value as ScreenshotContext);
+                setReviewed(false);
+              }}
+            >
+              <option value="terminal">
+                Full terminal · inventory left, station right
+              </option>
+              <option value="station">Station panel only</option>
+              <option value="inventory">Player inventory only</option>
+            </select>
+          </label>
+          {context !== "inventory" && (
+            <label>
+              STATION TAB SHOWN
+              <select
+                value={stationSide}
+                disabled={busy}
+                onChange={(e) => {
+                  setStationSide(e.target.value as TradeSide);
+                  setReviewed(false);
+                }}
+              >
+                <option value="buy">BUY · station sells, I buy</option>
+                <option value="sell">SELL · station buys, I sell</option>
+              </select>
+            </label>
+          )}
+        </div>
+        <p className="privacy">
+          For a full terminal, the image is split down the middle. Use a
+          panel-only context for cropped images. Changing context or tab after
+          scanning rebuilds the detected rows.
         </p>
         <label className={`upload ${busy ? "busy" : ""}`}>
           <ScanLine size={25} />
@@ -1256,20 +1376,30 @@ function OcrDialog({
             type="file"
             accept="image/png,image/jpeg,image/webp,image/bmp"
             disabled={busy}
-            onChange={(e) => void scan(e.target.files?.[0])}
+            onChange={(e) => {
+              void scan(e.target.files?.[0]);
+              e.target.value = "";
+            }}
           />
         </label>
         <p className="privacy">
           OCR runs on your device. First use downloads the English recognition
           model. Screenshots are not uploaded or saved.
         </p>
-        {error && <div className="banner warning">{error}</div>}
+        {error && (
+          <div className="banner warning" role="alert">
+            {error}
+          </div>
+        )}
         {preview && (
           <div className="ocr-result">
-            <img
-              src={preview}
-              alt="Your selected trading terminal screenshot"
-            />
+            <details className="screenshot-preview">
+              <summary>View screenshot</summary>
+              <img
+                src={preview}
+                alt="Your selected trading terminal screenshot"
+              />
+            </details>
             <details>
               <summary>
                 Recognized text {text ? "· inspect OCR output" : ""}
@@ -1283,6 +1413,7 @@ function OcrDialog({
             TRADE TERMINAL
             <select
               value={terminal}
+              disabled={busy}
               onChange={(e) => {
                 setTerminal(Number(e.target.value));
                 setReviewed(false);
@@ -1300,86 +1431,144 @@ function OcrDialog({
                 ))}
             </select>
           </label>
-          <label>
-            COMMODITY
-            <select
-              value={commodity}
-              onChange={(e) => {
-                setCommodity(Number(e.target.value));
-                setReviewed(false);
-              }}
-            >
-              <option value={0}>Select commodity</option>
-              {commodities.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            PLAYER ACTION
-            <select
-              value={side}
-              onChange={(e) => {
-                setSide(e.target.value as "buy" | "sell");
-                setReviewed(false);
-              }}
-            >
-              <option value="buy">I buy cargo here</option>
-              <option value="sell">I sell cargo here</option>
-            </select>
-          </label>
-          <label>
-            PRICE · aUEC PER SCU
+          <label className="observed-label">
+            PRICES OBSERVED AT
             <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={price}
+              type="datetime-local"
+              value={observedAt}
+              disabled={busy}
               onChange={(e) => {
-                setPrice(e.target.value);
+                setObservedAt(e.target.value);
                 setReviewed(false);
               }}
-              placeholder="Confirm unit price"
             />
           </label>
         </div>
-        {!!candidates.length && (
-          <div className="candidates">
-            <span>Numbers found in screenshot:</span>
-            {candidates.map((n) => (
-              <button
-                key={n}
-                onClick={() => {
-                  setPrice(String(n));
-                  setReviewed(false);
-                }}
-              >
-                {number(n)}
-              </button>
-            ))}
-          </div>
+        <div className="import-list-heading">
+          <strong>Review commodities · {selectedRows.length} selected</strong>
+          <button className="secondary" onClick={addRow} disabled={busy}>
+            Add commodity
+          </button>
+        </div>
+        {scanData && !rows.length && (
+          <p className="banner">
+            No known commodities detected. Check the context, try a clearer
+            crop, or add commodities manually.
+          </p>
         )}
-        <label className="observed-label">
-          PRICE OBSERVED AT
-          <input
-            type="datetime-local"
-            value={observedAt}
-            onChange={(e) => {
-              setObservedAt(e.target.value);
-              setReviewed(false);
-            }}
-          />
-        </label>
+        <div className="import-rows">
+          {rows.map((row, index) => (
+            <div
+              className={`import-row ${row.included ? "" : "excluded"}`}
+              key={row.id}
+            >
+              <div className="import-row-heading">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={row.included}
+                    disabled={busy}
+                    onChange={(e) =>
+                      updateRow(row.id, { included: e.target.checked })
+                    }
+                    aria-label={`Include commodity ${index + 1}`}
+                  />{" "}
+                  Include ·{" "}
+                  {row.source === "inventory"
+                    ? "Player inventory"
+                    : row.source === "station"
+                      ? "Station"
+                      : "Manual entry"}
+                </label>
+                <button
+                  aria-label={`Remove commodity ${index + 1}`}
+                  disabled={busy}
+                  onClick={() => {
+                    setRows((current) =>
+                      current.filter((r) => r.id !== row.id),
+                    );
+                    setReviewed(false);
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="review-grid">
+                <label>
+                  COMMODITY
+                  <select
+                    value={row.commodityId}
+                    disabled={busy}
+                    onChange={(e) =>
+                      updateRow(row.id, { commodityId: Number(e.target.value) })
+                    }
+                  >
+                    <option value={0}>Select commodity</option>
+                    {commodities.map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  PLAYER ACTION
+                  <select
+                    value={row.side}
+                    disabled={busy}
+                    onChange={(e) =>
+                      updateRow(row.id, { side: e.target.value as TradeSide })
+                    }
+                  >
+                    <option value="buy">I buy cargo here</option>
+                    <option value="sell">I sell cargo here</option>
+                  </select>
+                </label>
+                <label>
+                  PRICE · aUEC PER SCU
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={row.price}
+                    disabled={busy}
+                    placeholder="Confirm unit price"
+                    onChange={(e) =>
+                      updateRow(row.id, { price: e.target.value })
+                    }
+                  />
+                </label>
+                <div className="import-row-note">
+                  {row.unavailable
+                    ? "Marked unavailable / unsellable in screenshot. Excluded by default; verify before including."
+                    : !row.price
+                      ? "No unambiguous unit price. Enter a price and select Include to import."
+                      : "Check the detected unit price against the screenshot."}
+                </div>
+              </div>
+              {row.evidence && (
+                <details>
+                  <summary>Text for this commodity</summary>
+                  <pre>{row.evidence}</pre>
+                </details>
+              )}
+            </div>
+          ))}
+        </div>
+        {duplicates && (
+          <p className="banner warning" role="alert">
+            Select only one price per commodity and buy/sell direction.
+          </p>
+        )}
         <label className="review-check">
           <input
             type="checkbox"
             checked={reviewed}
+            disabled={busy}
             onChange={(e) => setReviewed(e.target.checked)}
           />{" "}
-          I checked the terminal, commodity, buy/sell direction, date, and price
-          per SCU.
+          I checked the terminal, date, and every selected commodity’s buy/sell
+          direction and price per SCU.
         </label>
         <div className="modal-actions">
           <button className="secondary" onClick={onClose}>
@@ -1388,18 +1577,22 @@ function OcrDialog({
           <button
             className="primary"
             disabled={!valid}
-            onClick={() =>
-              onSave({
-                id: crypto.randomUUID(),
-                terminalId: terminal,
-                commodityId: commodity,
-                side,
-                price: Number(price),
-                observedAt: timestamp,
-              })
-            }
+            onClick={() => {
+              if (!valid) return;
+              onSave(
+                selectedRows.map((row) => ({
+                  id: crypto.randomUUID(),
+                  terminalId: terminal,
+                  commodityId: row.commodityId,
+                  side: row.side,
+                  price: Number(row.price),
+                  observedAt: timestamp,
+                })),
+              );
+            }}
           >
-            <Check size={16} /> Apply reviewed price
+            <Check size={16} /> Apply {selectedRows.length} reviewed{" "}
+            {selectedRows.length === 1 ? "price" : "prices"}
           </button>
         </div>
       </section>
