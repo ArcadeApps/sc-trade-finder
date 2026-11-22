@@ -293,13 +293,17 @@ h1 > span {
   color: #6c8394;
   cursor: not-allowed;
 }
-.select-wrap select {
+.select-wrap select,
+.terminal-value {
   appearance: none;
   padding: 6px 20px 6px 0;
   background: none;
   border: none;
   font-size: calc(15px * var(--font-scale, 1.005));
   font-weight: 550;
+}
+.terminal-value {
+  display: block;
 }
 .select-wrap svg {
   position: absolute;
@@ -974,7 +978,8 @@ footer button {
 .compact .location-mode {
   font-size: calc(7px * var(--font-scale, 1.005));
 }
-.compact .select-wrap select {
+.compact .select-wrap select,
+.compact .terminal-value {
   font-size: calc(12px * var(--font-scale, 1.005));
 }
 .compact .profit-value {

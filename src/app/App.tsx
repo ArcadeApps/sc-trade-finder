@@ -239,38 +239,47 @@ export function App() {
                 <label htmlFor="location" className="terminal-label">
                   <Navigation size={14} /> TRADE TERMINAL
                 </label>
-                <div className="select-wrap">
-                  <select
-                    id="location"
-                    value={originId}
-                    disabled={
-                      automaticLocation
-                        ? !detectedTerminals.length
-                        : !currentOrbit
-                    }
-                    onChange={(e) => {
-                      dispatch({
-                        type: "select-terminal",
-                        id: Number(e.target.value),
-                        location: detectedLocation ?? "",
-                      });
-                    }}
-                  >
-                    <option value={0}>
-                      {currentOrbit ||
-                      (automaticLocation && detectedTerminals.length)
-                        ? "Select your trade terminal"
-                        : "Choose an orbit first"}
-                    </option>
-                    {orbitTerminals.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                        {t.moon_name ? ` · ${t.moon_name}` : ""}
+                {orbitTerminals.length === 1 ? (
+                  <output id="location" className="terminal-value">
+                    {orbitTerminals[0].name}
+                    {orbitTerminals[0].moon_name
+                      ? ` · ${orbitTerminals[0].moon_name}`
+                      : ""}
+                  </output>
+                ) : (
+                  <div className="select-wrap">
+                    <select
+                      id="location"
+                      value={originId}
+                      disabled={
+                        automaticLocation
+                          ? !detectedTerminals.length
+                          : !currentOrbit
+                      }
+                      onChange={(e) => {
+                        dispatch({
+                          type: "select-terminal",
+                          id: Number(e.target.value),
+                          location: detectedLocation ?? "",
+                        });
+                      }}
+                    >
+                      <option value={0}>
+                        {currentOrbit ||
+                        (automaticLocation && detectedTerminals.length)
+                          ? "Select your trade terminal"
+                          : "Choose an orbit first"}
                       </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={16} />
-                </div>
+                      {orbitTerminals.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                          {t.moon_name ? ` · ${t.moon_name}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={16} />
+                  </div>
+                )}
                 <small>
                   {automaticLocation
                     ? !window.desktop

@@ -83,8 +83,7 @@ export function useTrading(
       : detectedTerminals.length === 1
         ? detectedTerminals[0].id
         : 0;
-  const originId = automaticLocation ? autoOriginId : manualOriginId;
-  const origin = terminals.find((t) => t.id === originId);
+  const autoOrigin = terminals.find((t) => t.id === autoOriginId);
   const manualOrigin = terminals.find((t) => t.id === manualOriginId);
   // Derive the orbit from a saved terminal to preserve existing location settings.
   const savedOrbitTerminal = terminals.find(
@@ -103,8 +102,8 @@ export function useTrading(
     detectedTerminals.map((t) => terminalOrbit(t).key),
   );
   const currentOrbit = automaticLocation
-    ? origin
-      ? terminalOrbit(origin).key
+    ? autoOrigin
+      ? terminalOrbit(autoOrigin).key
       : detectedOrbits.size === 1
         ? detectedOrbits.values().next().value!
         : ""
@@ -124,6 +123,13 @@ export function useTrading(
   const orbitTerminals = automaticLocation
     ? detectedTerminals
     : terminals.filter((t) => terminalOrbit(t).key === currentOrbit);
+  const originId =
+    orbitTerminals.length === 1
+      ? orbitTerminals[0].id
+      : automaticLocation
+        ? autoOriginId
+        : manualOriginId;
+  const origin = orbitTerminals.find((t) => t.id === originId);
   useEffect(() => {
     saveStored("orbit", manualOrbit);
   }, [manualOrbit]);
