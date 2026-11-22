@@ -245,3 +245,5 @@ export function useTrading(
     dispatch,
   };
 }
+
+export type TradingModel = ReturnType<typeof useTrading>;
