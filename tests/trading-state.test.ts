@@ -6,9 +6,12 @@ import {
 } from "../src/features/trading/state";
 
 const initial: TradingState = {
+  filterMode: "advanced",
+  minRoi: 15,
   manualOriginId: 1,
   locationMode: "manual",
   autoTerminal: { location: "Area 18", id: 2 },
+  selectedSystem: "Stanton",
   selectedOrbit: "ArcCorp",
   cargo: 120,
   budget: 1000000,
@@ -69,4 +72,50 @@ test("cargo and budget retain the chosen route; changing the system filter reset
   });
   assert.equal(filtered.sameSystem, false);
   assert.equal(filtered.selected, "");
+});
+
+test("switching filter modes preserves advanced preferences and shared inputs", () => {
+  const simple = tradingReducer(initial, {
+    type: "set-filter-mode",
+    mode: "simple",
+  });
+  assert.equal(simple.filterMode, "simple");
+  assert.equal(simple.selected, "");
+  const advanced = tradingReducer(simple, {
+    type: "set-filter-mode",
+    mode: "advanced",
+  });
+  assert.deepEqual(advanced, { ...initial, selected: "" });
+});
+
+test("minimum ROI changes clear the route selection and reject invalid values", () => {
+  const filtered = tradingReducer(initial, {
+    type: "set-min-roi",
+    minRoi: 12.5,
+  });
+  assert.equal(filtered.minRoi, 12.5);
+  assert.equal(filtered.selected, "");
+  for (const minRoi of [-1, NaN, Infinity]) {
+    assert.equal(
+      tradingReducer(initial, { type: "set-min-roi", minRoi }).minRoi,
+      0,
+    );
+  }
+});
+
+test("changing star system clears orbit, terminal and route while retaining trade inputs", () => {
+  const next = tradingReducer(initial, {
+    type: "select-system",
+    system: "Pyro",
+  });
+  assert.equal(next.selectedSystem, "Pyro");
+  assert.equal(next.selectedOrbit, "");
+  assert.equal(next.manualOriginId, 0);
+  assert.equal(next.selected, "");
+  assert.equal(next.cargo, initial.cargo);
+  assert.equal(next.budget, initial.budget);
+  assert.equal(next.minRoi, initial.minRoi);
+  assert.deepEqual(next.autoTerminal, initial.autoTerminal);
+  const cleared = tradingReducer(next, { type: "select-system", system: "" });
+  assert.equal(cleared.selectedSystem, "");
 });

@@ -66,12 +66,15 @@ function isKnownStock(stock: number | null): stock is number {
 export function rankRoutes(
   market: Market,
   observations: Observation[],
-  originId: number,
+  originId: number | number[],
   cargo: number,
   budget: number,
   sameSystem: boolean,
+  minRoi = 0,
 ): Route[] {
   if (
+    !Number.isFinite(minRoi) ||
+    minRoi < 0 ||
     !Number.isFinite(cargo) ||
     !Number.isFinite(budget) ||
     cargo < 1 ||
@@ -81,8 +84,7 @@ export function rankRoutes(
   const terminals = new Map(
     market.terminals.filter(isAvailableTerminal).map((t) => [t.id, t]),
   );
-  const origin = terminals.get(originId);
-  if (!origin) return [];
+  const originIds = new Set(Array.isArray(originId) ? originId : [originId]);
   const overrides = new Map<string, Observation>();
   for (const o of observations) {
     const key = `${o.terminalId}:${o.commodityId}:${o.side}`;
@@ -135,12 +137,14 @@ export function rankRoutes(
     else pricesByCommodity.set(price.id_commodity, [price]);
   }
   const routes: Route[] = [];
-  for (const buy of prices.filter((p) => p.id_terminal === originId)) {
+  for (const buy of prices.filter((p) => originIds.has(p.id_terminal))) {
+    const origin = terminals.get(buy.id_terminal);
+    if (!origin) continue;
     const buyObservation = recentOverride(buy, "buy");
     const buyPrice = buyObservation?.price ?? buy.price_buy;
     if (!(buyPrice > 0)) continue;
     for (const sell of pricesByCommodity.get(buy.id_commodity) ?? []) {
-      if (sell.id_terminal === originId) continue;
+      if (sell.id_terminal === origin.id) continue;
       const destination = terminals.get(sell.id_terminal);
       if (
         !destination ||
@@ -150,6 +154,8 @@ export function rankRoutes(
       const sellObservation = recentOverride(sell, "sell");
       const sellPrice = sellObservation?.price ?? sell.price_sell;
       if (!(sellPrice > buyPrice)) continue;
+      const margin = ((sellPrice - buyPrice) / buyPrice) * 100;
+      if (margin < minRoi) continue;
       // UEX scu_buy is supply available to purchase; scu_sell is remaining demand.
       const supply = buy.scu_buy;
       const demand = sell.scu_sell;
@@ -174,7 +180,7 @@ export function rankRoutes(
         quantity,
         profit: quantity * (sellPrice - buyPrice),
         cost: quantity * buyPrice,
-        margin: ((sellPrice - buyPrice) / buyPrice) * 100,
+        margin,
         buyTime: buyObservation?.observedAt ?? buy.date_modified * 1000,
         sellTime: sellObservation?.observedAt ?? sell.date_modified * 1000,
         local: Boolean(buyObservation || sellObservation),

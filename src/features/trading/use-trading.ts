@@ -12,10 +12,16 @@ import {
 import { tradingReducer, type TradingState } from "./state";
 
 export const routeKey = (route: Route) =>
-  `${route.commodityId}:${route.destination.id}`;
+  `${route.origin.id}:${route.commodityId}:${route.destination.id}`;
 
 function initialTradingState(): TradingState {
   return {
+    filterMode:
+      readStored<TradingState["filterMode"]>("filterMode", "simple") ===
+      "advanced"
+        ? "advanced"
+        : "simple",
+    minRoi: Math.max(0, Number(readStored("minRoi", 0)) || 0),
     manualOriginId: readStored("origin", 0),
     locationMode:
       readStored<TradingState["locationMode"]>("locationMode", "manual") ===
@@ -23,6 +29,7 @@ function initialTradingState(): TradingState {
         ? "auto"
         : "manual",
     autoTerminal: { location: "", id: 0 },
+    selectedSystem: readStored("starSystem", ""),
     selectedOrbit: readStored("orbit", ""),
     cargo: readStored("cargo", 120),
     budget: readStored("budget", 1000000),
@@ -42,25 +49,31 @@ export function useTrading(
     initialTradingState,
   );
   const {
+    filterMode,
+    minRoi,
     manualOriginId,
     locationMode,
     autoTerminal,
+    selectedSystem,
     selectedOrbit,
     cargo,
     budget,
     sameSystem,
     selected,
   } = state;
-  const automaticLocation = locationMode === "auto";
+  const simpleMode = filterMode === "simple";
+  const automaticLocation = simpleMode || locationMode === "auto";
   const [observations, setObservations] = useState<Observation[]>(() =>
     readStored("observations", []),
   );
   useEffect(() => {
+    saveStored("filterMode", filterMode);
+    saveStored("minRoi", minRoi);
     saveStored("origin", manualOriginId);
     saveStored("cargo", cargo);
     saveStored("budget", budget);
     saveStored("locationMode", locationMode);
-  }, [manualOriginId, cargo, budget, locationMode]);
+  }, [manualOriginId, cargo, budget, locationMode, filterMode, minRoi]);
   const terminals = useMemo(
     () =>
       market?.terminals
@@ -88,6 +101,7 @@ export function useTrading(
   // Derive the orbit from a saved terminal to preserve existing location settings.
   const savedOrbitTerminal = terminals.find(
     (t) =>
+      terminalOrbit(t).key === selectedOrbit ||
       JSON.stringify([
         t.star_system_name,
         t.id_orbit || t.orbit_name || t.planet_name || "Unspecified orbit",
@@ -98,6 +112,24 @@ export function useTrading(
     : savedOrbitTerminal
       ? terminalOrbit(savedOrbitTerminal).key
       : selectedOrbit;
+  const manualSystem =
+    manualOrigin?.star_system_name ??
+    savedOrbitTerminal?.star_system_name ??
+    selectedSystem;
+  const detectedSystems = new Set(
+    detectedTerminals.map((t) => t.star_system_name),
+  );
+  const currentSystem = automaticLocation
+    ? (autoOrigin?.star_system_name ??
+      (detectedSystems.size === 1 ? [...detectedSystems][0] : ""))
+    : manualSystem;
+  const starSystems = useMemo(
+    () =>
+      [...new Set(terminals.map((t) => t.star_system_name))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [terminals],
+  );
   const detectedOrbits = new Set(
     detectedTerminals.map((t) => terminalOrbit(t).key),
   );
@@ -112,17 +144,31 @@ export function useTrading(
     () =>
       Array.from(
         new Map(
-          terminals.map((t) => {
-            const orbit = terminalOrbit(t);
-            return [orbit.key, orbit];
-          }),
+          terminals
+            .filter(
+              (t) => automaticLocation || t.star_system_name === currentSystem,
+            )
+            .map((t) => {
+              const orbit = terminalOrbit(t);
+              return [
+                orbit.key,
+                {
+                  ...orbit,
+                  name: orbit.label.slice(t.star_system_name.length + 3),
+                },
+              ];
+            }),
         ).values(),
       ).sort((a, b) => a.label.localeCompare(b.label)),
-    [terminals],
+    [terminals, automaticLocation, currentSystem],
   );
   const orbitTerminals = automaticLocation
     ? detectedTerminals
-    : terminals.filter((t) => terminalOrbit(t).key === currentOrbit);
+    : terminals.filter(
+        (t) =>
+          t.star_system_name === currentSystem &&
+          terminalOrbit(t).key === currentOrbit,
+      );
   const originId =
     orbitTerminals.length === 1
       ? orbitTerminals[0].id
@@ -132,19 +178,42 @@ export function useTrading(
   const origin = orbitTerminals.find((t) => t.id === originId);
   useEffect(() => {
     saveStored("orbit", manualOrbit);
-  }, [manualOrbit]);
+    saveStored("starSystem", manualSystem);
+  }, [manualOrbit, manualSystem]);
   // Auto mode can change the origin through log updates, outside UI actions.
   useEffect(() => {
     dispatch({ type: "select-route", key: "" });
-  }, [originId]);
+  }, [originId, detectedLocation]);
   const routes = useMemo(
     () =>
       market
-        ? rankRoutes(market, observations, originId, cargo, budget, sameSystem)
+        ? rankRoutes(
+            market,
+            observations,
+            simpleMode ? detectedTerminals.map((t) => t.id) : originId,
+            cargo,
+            budget,
+            simpleMode || sameSystem,
+            simpleMode ? 0 : minRoi,
+          )
         : [],
-    [market, observations, originId, cargo, budget, sameSystem],
+    [
+      market,
+      observations,
+      originId,
+      cargo,
+      budget,
+      sameSystem,
+      simpleMode,
+      minRoi,
+      detectedTerminals,
+    ],
   );
   const active = routes.find((r) => routeKey(r) === selected) ?? routes[0];
+
+  const effectiveOrigin = simpleMode
+    ? (active?.origin ?? autoOrigin ?? detectedTerminals[0])
+    : origin;
 
   function saveObservations(value: Observation[]) {
     setObservations(value);
@@ -154,14 +223,18 @@ export function useTrading(
       );
   }
   return {
+    filterMode,
+    minRoi,
     cargo,
     budget,
     sameSystem,
     automaticLocation,
     detectedLocation,
     detectedTerminals,
-    originId,
-    origin,
+    originId: simpleMode ? (effectiveOrigin?.id ?? 0) : originId,
+    origin: effectiveOrigin,
+    currentSystem,
+    starSystems,
     currentOrbit,
     orbits,
     orbitTerminals,

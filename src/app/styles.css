@@ -212,6 +212,58 @@ h1 > span {
   color: #092019;
   background: #86efcf;
 }
+.filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.filter-modes {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid #2b3743;
+  background: #121b24;
+  border-radius: 6px;
+}
+.filter-modes button {
+  border: 0;
+  border-radius: 4px;
+  padding: 7px 14px;
+  background: transparent;
+  color: #8c9fae;
+  cursor: pointer;
+}
+.filter-modes button[aria-pressed="true"] {
+  background: #203c37;
+  color: #60d4b4;
+}
+.filter-modes button:focus-visible {
+  outline: 2px solid #60d4b4;
+}
+.location-caption {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #8c9fae;
+  font:
+    calc(9px * var(--heading-scale, 1.005)) ui-monospace,
+    monospace;
+  letter-spacing: 1px;
+}
+.auto-badge {
+  color: #60d4b4;
+  font:
+    9px ui-monospace,
+    monospace;
+}
+.config-panel.advanced {
+  grid-template-columns: minmax(260px, 1.6fr) repeat(3, minmax(0, 1fr));
+}
+.config-panel .input-field input {
+  width: 100%;
+  min-width: 0;
+}
 .config-panel {
   border: 1px solid #2b3743;
   background: #121b24b3;
@@ -1025,7 +1077,8 @@ footer button {
   h1 {
     font-size: calc(24px * var(--heading-scale, var(--font-scale, 1.005)));
   }
-  .config-panel {
+  .config-panel,
+  .config-panel.advanced {
     grid-template-columns: 1fr 1fr;
     gap: 18px;
   }
@@ -1033,6 +1086,12 @@ footer button {
     grid-column: 1/-1;
     border-bottom: 1px solid #293541;
     padding-bottom: 15px;
+  }
+  .config-panel .roi-field {
+    grid-column: 1/-1;
+    border-top: 1px solid #293541;
+    padding-top: 15px;
+    border-left: 0;
   }
   .config-panel .input-field:nth-child(2) {
     border-left: 0;

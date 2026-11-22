@@ -167,3 +167,31 @@ test("repeated reports add a missing pair once and use the latest valid price pe
   assert.equal(routes[0].profit, 600);
   assert.equal(routes[0].unknownStock, true);
 });
+
+test("minimum ROI includes exact matches and uses updated purchase cost", () => {
+  assert.equal(rankRoutes(market, [], 1, 10, 10000, true, 50).length, 1);
+  assert.equal(rankRoutes(market, [], 1, 10, 10000, true, 50.1).length, 0);
+  const routes = rankRoutes(market, [], 1, 10, 10000, false, 75);
+  assert.deepEqual(
+    routes.map((r) => r.destination.id),
+    [3],
+  );
+  assert.equal(
+    rankRoutes(market, [override("buy", 120)], 1, 10, 10000, true, 30).length,
+    0,
+  );
+  for (const minRoi of [-1, NaN, Infinity]) {
+    assert.equal(rankRoutes(market, [], 1, 10, 10000, true, minRoi).length, 0);
+  }
+});
+
+test("automatic location ranks all matching origins by profit", () => {
+  const multiple = structuredClone(market);
+  multiple.prices[1].price_buy = 80;
+  const routes = rankRoutes(multiple, [], [1, 2], 10, 10000, false);
+  assert.equal(routes[0].origin.id, 2);
+  assert.equal(routes[0].destination.id, 3);
+  assert.ok(routes.some((route) => route.origin.id === 1));
+  assert.ok(routes.every((route) => route.origin.id !== route.destination.id));
+  assert.equal(rankRoutes(multiple, [], [], 10, 10000, true).length, 0);
+});

@@ -50,6 +50,8 @@ export function App() {
   const { gameLog, setGameLog } = useGameLog();
   const { market, loading, error, notice, refresh, setNotice } = useMarket();
   const {
+    filterMode,
+    minRoi,
     cargo,
     budget,
     sameSystem,
@@ -58,6 +60,8 @@ export function App() {
     detectedTerminals,
     originId,
     origin,
+    currentSystem,
+    starSystems,
     currentOrbit,
     orbits,
     orbitTerminals,
@@ -187,121 +191,201 @@ export function App() {
                 <button onClick={() => setNotice("")}>Dismiss</button>
               </div>
             )}
-            <section className="config-panel">
-              <div className="location-field">
-                <div className="location-heading">
-                  <label htmlFor="orbit">
-                    <MapPin size={14} /> CURRENT ORBIT
-                  </label>
+            <div className="filter-heading">
+              <span className="eyebrow">TRADE FILTERS</span>
+              <div
+                className="filter-modes"
+                role="group"
+                aria-label="Filter mode"
+              >
+                {(["simple", "advanced"] as const).map((mode) => (
                   <button
+                    key={mode}
                     type="button"
-                    className="location-mode"
-                    role="switch"
-                    aria-label="Use detected player location"
-                    aria-checked={automaticLocation}
-                    onClick={() =>
-                      dispatch({
-                        type: "set-location-mode",
-                        mode: automaticLocation ? "manual" : "auto",
-                      })
-                    }
+                    aria-pressed={filterMode === mode}
+                    onClick={() => dispatch({ type: "set-filter-mode", mode })}
                   >
-                    <span className="location-mode-track">
-                      <span />
-                    </span>
-                    {automaticLocation ? "AUTO" : "MANUAL"}
+                    {mode === "simple" ? "Simple" : "Advanced"}
                   </button>
-                </div>
-                <div className="select-wrap">
-                  <select
-                    id="orbit"
-                    value={currentOrbit}
-                    disabled={automaticLocation}
-                    onChange={(e) => {
-                      dispatch({ type: "select-orbit", orbit: e.target.value });
-                    }}
-                  >
-                    <option value="">
-                      {automaticLocation
-                        ? detectedTerminals.length
-                          ? "Choose a trade terminal below"
-                          : "Waiting for detected location"
-                        : "Select your current orbit"}
-                    </option>
-                    {orbits.map((orbit) => (
-                      <option key={orbit.key} value={orbit.key}>
-                        {orbit.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={16} />
-                </div>
-                <label htmlFor="location" className="terminal-label">
-                  <Navigation size={14} /> TRADE TERMINAL
-                </label>
-                {orbitTerminals.length === 1 ? (
-                  <output id="location" className="terminal-value">
-                    {orbitTerminals[0].name}
-                    {orbitTerminals[0].moon_name
-                      ? ` · ${orbitTerminals[0].moon_name}`
-                      : ""}
+                ))}
+              </div>
+            </div>
+            <section
+              className={`config-panel ${filterMode}`}
+              aria-label={`${filterMode === "simple" ? "Simple" : "Advanced"} trade filters`}
+            >
+              {filterMode === "simple" ? (
+                <div className="location-field">
+                  <div className="location-heading">
+                    <span className="location-caption">
+                      <MapPin size={14} /> CURRENT LOCATION
+                    </span>
+                    <span className="auto-badge">AUTO</span>
+                  </div>
+                  <output className="terminal-value" aria-live="polite">
+                    {detectedLocation ?? "Waiting for location…"}
                   </output>
-                ) : (
+                  <small>
+                    {!window.desktop
+                      ? "Auto location requires the desktop app"
+                      : !detectedLocation
+                        ? locationLabel(gameLog)
+                        : !detectedTerminals.length
+                          ? "No matching trade terminal in market data"
+                          : `Following player location · ${detectedTerminals.length === 1 ? "Terminal detected" : "Best trade terminal selected automatically"}`}
+                  </small>
+                </div>
+              ) : (
+                <div className="location-field">
+                  <div className="location-heading">
+                    <label
+                      htmlFor={automaticLocation ? "orbit" : "star-system"}
+                    >
+                      <MapPin size={14} />{" "}
+                      {automaticLocation ? "CURRENT ORBIT" : "STAR SYSTEM"}
+                    </label>
+                    <button
+                      type="button"
+                      className="location-mode"
+                      role="switch"
+                      aria-label="Use detected player location"
+                      aria-checked={automaticLocation}
+                      onClick={() =>
+                        dispatch({
+                          type: "set-location-mode",
+                          mode: automaticLocation ? "manual" : "auto",
+                        })
+                      }
+                    >
+                      <span className="location-mode-track">
+                        <span />
+                      </span>
+                      {automaticLocation ? "AUTO" : "MANUAL"}
+                    </button>
+                  </div>
+                  {!automaticLocation && (
+                    <>
+                      <div className="select-wrap">
+                        <select
+                          id="star-system"
+                          value={currentSystem}
+                          onChange={(e) =>
+                            dispatch({
+                              type: "select-system",
+                              system: e.target.value,
+                            })
+                          }
+                        >
+                          <option value="">Select your star system</option>
+                          {starSystems.map((system) => (
+                            <option key={system} value={system}>
+                              {system}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown size={16} />
+                      </div>
+                      <label htmlFor="orbit" className="terminal-label">
+                        <MapPin size={14} /> ORBIT
+                      </label>
+                    </>
+                  )}
                   <div className="select-wrap">
                     <select
-                      id="location"
-                      value={originId}
-                      disabled={
-                        automaticLocation
-                          ? !detectedTerminals.length
-                          : !currentOrbit
-                      }
+                      id="orbit"
+                      value={currentOrbit}
+                      disabled={automaticLocation || !currentSystem}
                       onChange={(e) => {
                         dispatch({
-                          type: "select-terminal",
-                          id: Number(e.target.value),
-                          location: detectedLocation ?? "",
+                          type: "select-orbit",
+                          orbit: e.target.value,
                         });
                       }}
                     >
-                      <option value={0}>
-                        {currentOrbit ||
-                        (automaticLocation && detectedTerminals.length)
-                          ? "Select your trade terminal"
-                          : "Choose an orbit first"}
+                      <option value="">
+                        {automaticLocation
+                          ? detectedTerminals.length
+                            ? "Choose a trade terminal below"
+                            : "Waiting for detected location"
+                          : currentSystem
+                            ? "Select your orbit"
+                            : "Choose a star system first"}
                       </option>
-                      {orbitTerminals.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                          {t.moon_name ? ` · ${t.moon_name}` : ""}
+                      {orbits.map((orbit) => (
+                        <option key={orbit.key} value={orbit.key}>
+                          {automaticLocation ? orbit.label : orbit.name}
                         </option>
                       ))}
                     </select>
                     <ChevronDown size={16} />
                   </div>
-                )}
-                <small>
-                  {automaticLocation
-                    ? !window.desktop
-                      ? "Auto location requires the desktop app"
-                      : !detectedLocation
-                        ? locationLabel(gameLog)
-                        : !detectedTerminals.length
-                          ? `${detectedLocation} · No matching trade terminal in market data`
-                          : `${detectedLocation} · Following player location${detectedTerminals.length > 1 ? " · Choose a trade terminal" : ""}`
-                    : origin
-                      ? [
-                          origin.star_system_name,
-                          origin.planet_name,
-                          origin.moon_name,
-                        ]
-                          .filter(Boolean)
-                          .join(" / ")
-                      : currentOrbit
-                        ? `${orbitTerminals.length} trade terminals in this orbit`
-                        : "Choose an orbit, then where you will buy cargo"}
-                </small>
-              </div>
+                  <label htmlFor="location" className="terminal-label">
+                    <Navigation size={14} /> TRADE TERMINAL
+                  </label>
+                  {orbitTerminals.length === 1 ? (
+                    <output id="location" className="terminal-value">
+                      {orbitTerminals[0].name}
+                      {orbitTerminals[0].moon_name
+                        ? ` · ${orbitTerminals[0].moon_name}`
+                        : ""}
+                    </output>
+                  ) : (
+                    <div className="select-wrap">
+                      <select
+                        id="location"
+                        value={originId}
+                        disabled={
+                          automaticLocation
+                            ? !detectedTerminals.length
+                            : !currentOrbit
+                        }
+                        onChange={(e) => {
+                          dispatch({
+                            type: "select-terminal",
+                            id: Number(e.target.value),
+                            location: detectedLocation ?? "",
+                          });
+                        }}
+                      >
+                        <option value={0}>
+                          {currentOrbit ||
+                          (automaticLocation && detectedTerminals.length)
+                            ? "Select your trade terminal"
+                            : "Choose an orbit first"}
+                        </option>
+                        {orbitTerminals.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                            {t.moon_name ? ` · ${t.moon_name}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown size={16} />
+                    </div>
+                  )}
+                  <small>
+                    {automaticLocation
+                      ? !window.desktop
+                        ? "Auto location requires the desktop app"
+                        : !detectedLocation
+                          ? locationLabel(gameLog)
+                          : !detectedTerminals.length
+                            ? `${detectedLocation} · No matching trade terminal in market data`
+                            : `${detectedLocation} · Following player location${detectedTerminals.length > 1 ? " · Choose a trade terminal" : ""}`
+                      : origin
+                        ? [
+                            origin.star_system_name,
+                            origin.planet_name,
+                            origin.moon_name,
+                          ]
+                            .filter(Boolean)
+                            .join(" / ")
+                        : currentOrbit
+                          ? `${orbitTerminals.length} trade terminals in this orbit`
+                          : "Choose a star system, orbit, then where you will buy cargo"}
+                  </small>
+                </div>
+              )}
               <div className="input-field">
                 <label htmlFor="cargo">
                   <Package size={14} /> CARGO CAPACITY
@@ -347,25 +431,51 @@ export function App() {
                 </div>
                 <small>Maximum purchase budget</small>
               </div>
+              {filterMode === "advanced" && (
+                <div className="input-field roi-field">
+                  <label htmlFor="min-roi">
+                    <TrendingUp size={14} /> MIN. ROI
+                  </label>
+                  <div>
+                    <input
+                      id="min-roi"
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={minRoi}
+                      onChange={(e) =>
+                        dispatch({
+                          type: "set-min-roi",
+                          minRoi: Number(e.target.value),
+                        })
+                      }
+                    />
+                    <span>%</span>
+                  </div>
+                  <small>Minimum return on cargo cost</small>
+                </div>
+              )}
             </section>
             <div className="section-heading">
               <h2>
                 <Crosshair size={16} /> Recommended trade
               </h2>
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={sameSystem}
-                  onChange={(e) => {
-                    dispatch({
-                      type: "set-same-system",
-                      enabled: e.target.checked,
-                    });
-                    void refresh();
-                  }}
-                />{" "}
-                Same system only
-              </label>
+              {filterMode === "advanced" && (
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={sameSystem}
+                    onChange={(e) => {
+                      dispatch({
+                        type: "set-same-system",
+                        enabled: e.target.checked,
+                      });
+                      void refresh();
+                    }}
+                  />{" "}
+                  Same system only
+                </label>
+              )}
             </div>
             {active ? (
               <section className="recommendation">
@@ -458,8 +568,12 @@ export function App() {
                 </h2>
                 <p>
                   {!origin
-                    ? "Select a terminal above to find your next trade."
-                    : "Try another terminal, increase your budget, or include other systems. Zero reported stock or demand excludes a route."}
+                    ? filterMode === "simple"
+                      ? "Waiting for automatic location detection. Start Star Citizen in the desktop app, or switch to Advanced to choose a location manually."
+                      : "Select a terminal above to find your next trade."
+                    : filterMode === "advanced"
+                      ? "Try lowering minimum ROI, increasing your budget, choosing another terminal, or including other systems. Zero reported stock or demand excludes a route."
+                      : "Try increasing your cargo space or capital. Zero reported stock or demand excludes a route."}
                 </p>
               </section>
             )}
@@ -629,7 +743,9 @@ export function App() {
         <span>
           {window.desktop
             ? "Ctrl Shift Space · show / hide"
-            : "Manual location"}{" "}
+            : automaticLocation
+              ? "Automatic location"
+              : "Manual location"}{" "}
           <i />{" "}
           {window.desktop ? "Ctrl Shift X · click-through" : "Prices per SCU"}
         </span>
