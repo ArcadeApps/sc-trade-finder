@@ -1,10 +1,11 @@
 const fs = require("node:fs/promises");
-const { isStarCitizenRunning } = require("./game-process.cjs");
+const { StringDecoder } = require("node:string_decoder");
+const { isStarCitizenRunning } = require("./process.cjs");
 const {
   locationNames,
   locationAliases,
   inventoryLocationKeys,
-} = require("../src/location-names.json");
+} = require("../../src/shared/data/location-names.json");
 function knownName(raw) {
   const key = Object.hasOwn(locationAliases, raw) ? locationAliases[raw] : raw;
   return Object.hasOwn(locationNames, key);
@@ -12,8 +13,6 @@ function knownName(raw) {
 function knownId(id) {
   return Object.hasOwn(inventoryLocationKeys, id);
 }
-const { StringDecoder } = require("node:string_decoder");
-
 function initialState(logPath = "") {
   return {
     path: logPath,
@@ -99,6 +98,7 @@ class GameLogWatcher {
   }
   stop() {
     clearTimeout(this.timer);
+    // In-flight reads may finish after a path change; ignore their results.
     this.generation = (this.generation || 0) + 1;
   }
   start(logPath) {

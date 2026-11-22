@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeFontScales } from "../src/appearance-settings.ts";
+import { normalizeFontScales } from "../src/features/appearance/settings.ts";
 
 test("text groups preserve the previous global scale on migration", () => {
   assert.deepEqual(normalizeFontScales(null, 125), {

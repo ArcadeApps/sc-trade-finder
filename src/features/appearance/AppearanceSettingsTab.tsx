@@ -5,7 +5,7 @@ import {
   fontGroups,
   normalizeFontScales,
   type FontScales,
-} from "./appearance-settings";
+} from "./settings";
 
 export function AppearanceSettingsTab({
   scales,

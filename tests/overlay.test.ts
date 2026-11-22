@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { anchors, anchorAxes } from "../src/overlay-position";
+import { anchors, anchorAxes } from "../src/features/overlay/position";
 
 const { normalizeOverlay } = createRequire(import.meta.url)(
-  "../electron/overlay-settings.cjs",
+  "../electron/overlay/settings.cjs",
 );
 
 test("overlay accepts all nine anchors and preserves signed center offsets", () => {

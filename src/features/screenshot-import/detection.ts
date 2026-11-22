@@ -1,4 +1,4 @@
-import type { Observation } from "./trading";
+import type { Observation } from "../trading/trading";
 
 export type ScreenshotContext = "terminal" | "station" | "inventory";
 export type TradeSide = Observation["side"];

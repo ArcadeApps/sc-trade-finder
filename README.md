@@ -64,6 +64,17 @@ UEX prices are aUEC per SCU. Zero reported supply or demand excludes a route. Mi
 
 Reviewed observations are stored only on this device. A correction is applied only while its observation timestamp is newer than UEX's report for that terminal/commodity; a newer UEX timestamp restores the baseline. Reports remain visible for removal. The app does not submit corrections to UEX. Orbit, terminal, budget, capacity, cached market data, and reviewed corrections are saved in local storage.
 
+## Project structure
+
+- `src/main.tsx`: renderer entry point; mounts the companion or overlay.
+- `src/app/`: application composition, settings page, and global styles.
+- `src/features/`: appearance, game log, market, overlay, screenshot import, and trading. Each feature keeps its components, hooks, and logic together.
+- `src/shared/`: reusable formatting and storage helpers, desktop bridge types, and location data shared with Electron.
+- `electron/`: desktop startup, preload bridge, and tray; `game-log/` handles process detection and log watching, and `overlay/` handles overlay settings.
+- `tests/`: unit tests and OCR fixtures.
+- `scripts/`: development helpers and Electron smoke checks.
+- `assets/`: application and tray icons.
+
 ## Checks
 
 ```sh

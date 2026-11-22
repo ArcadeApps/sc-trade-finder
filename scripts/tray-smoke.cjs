@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { normalizeOverlay } = require("../electron/overlay-settings.cjs");
+const { normalizeOverlay } = require("../electron/overlay/settings.cjs");
 app.commandLine.appendSwitch("ozone-platform", "headless");
 app.commandLine.appendSwitch("disable-gpu");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sc-tray-smoke-"));

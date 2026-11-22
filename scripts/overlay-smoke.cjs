@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
-const { normalizeOverlay } = require("../electron/overlay-settings.cjs");
+const { normalizeOverlay } = require("../electron/overlay/settings.cjs");
 const live = process.argv.includes("--live");
 if (!live) app.commandLine.appendSwitch("ozone-platform", "headless");
 app.commandLine.appendSwitch("disable-gpu");

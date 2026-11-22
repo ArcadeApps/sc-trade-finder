@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   detectScreenshotCommodities,
   type OcrWord,
-} from "../src/screenshot-import.ts";
+} from "../src/features/screenshot-import/detection.ts";
 const catalog: [number, string][] = [
   [1, "Gold"],
   [2, "Laranite"],

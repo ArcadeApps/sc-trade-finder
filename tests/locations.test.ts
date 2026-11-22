@@ -1,8 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectedLocationTerminals, terminalOrbit } from "../src/locations.ts";
-import { locationLabel, type GameLogState } from "../src/game-log.ts";
-import type { Terminal } from "../src/trading.ts";
+import {
+  detectedLocationTerminals,
+  terminalOrbit,
+} from "../src/features/trading/locations.ts";
+import {
+  locationLabel,
+  type GameLogState,
+} from "../src/features/game-log/game-log.ts";
+import type { Terminal } from "../src/features/trading/trading.ts";
 
 const planet: Terminal = {
   id: 1,

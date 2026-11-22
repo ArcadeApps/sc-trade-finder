@@ -5,7 +5,7 @@ import {
   priceCandidates,
   type Market,
   type Observation,
-} from "../src/trading.ts";
+} from "../src/features/trading/trading.ts";
 const terminal = (id: number, system = "Stanton") => ({
   id,
   name: `Terminal ${id}`,
@@ -118,4 +118,52 @@ test("OCR candidates prefer price-labelled lines and normalize thousands separat
   );
   assert.deepEqual(priceCandidates("UNIT COST 1 234.00 UEC"), [1234]);
   assert.deepEqual(priceCandidates("no numbers found"), []);
+});
+
+test("route matching keeps commodity prices separate without mutating the market", () => {
+  const mixed = structuredClone(market);
+  mixed.prices.push(
+    { ...price(1, 20, 0), id_commodity: 2, commodity_name: "Iron" },
+    { ...price(2, 0, 30), id_commodity: 2, commodity_name: "Iron" },
+  );
+  const before = structuredClone(mixed);
+  const routes = rankRoutes(mixed, [], 1, 10, 10000, true);
+  assert.deepEqual(
+    routes.map((route) => [
+      route.commodity,
+      route.buy,
+      route.sell,
+      route.profit,
+    ]),
+    [
+      ["Gold", 100, 150, 500],
+      ["Iron", 20, 30, 100],
+    ],
+  );
+  assert.deepEqual(mixed, before);
+});
+
+test("repeated reports add a missing pair once and use the latest valid price per side", () => {
+  const missingOrigin = structuredClone(market);
+  missingOrigin.prices = missingOrigin.prices.filter(
+    (p) => p.id_terminal !== 1,
+  );
+  const routes = rankRoutes(
+    missingOrigin,
+    [
+      override("buy", 90, 300000),
+      override("buy", 110, 200000),
+      override("buy", NaN, 400000),
+      { ...override("sell", 95, 350000), terminalId: 1 },
+    ],
+    1,
+    10,
+    10000,
+    true,
+  );
+  assert.equal(routes.length, 1);
+  assert.equal(routes[0].buy, 90);
+  assert.equal(routes[0].buyTime, 300000);
+  assert.equal(routes[0].profit, 600);
+  assert.equal(routes[0].unknownStock, true);
 });

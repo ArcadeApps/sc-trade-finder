@@ -26,20 +26,22 @@ if (
 }
 const path = require("node:path");
 const fs = require("node:fs/promises");
-const { GameLogWatcher } = require("./game-log.cjs");
+const { GameLogWatcher } = require("./game-log/watcher.cjs");
 let logWatcher;
 let logPath = "";
 let win, overlayWin;
 let tray;
 let quitting = false;
 const { createAppTray } = require("./tray.cjs");
-const { normalizeOverlay } = require("./overlay-settings.cjs");
+const { normalizeOverlay } = require("./overlay/settings.cjs");
 app.whenReady().then(async () => {
   const settingsPath = path.join(app.getPath("userData"), "settings.json");
   let settings = {};
   let overlaySettings = normalizeOverlay();
   let overlayData = null;
   let overlayVisible = true;
+  // Serialize writes so concurrent IPC saves cannot overwrite each other.
+  // Rename a complete temporary file to keep the previous settings on failure.
   let saving = Promise.resolve();
   function saveSettings(patch) {
     const operation = saving.then(async () => {

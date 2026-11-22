@@ -55,6 +55,14 @@ export interface Route {
   local: boolean;
   unknownStock: boolean;
 }
+export function isAvailableTerminal(terminal: Terminal): boolean {
+  return terminal.is_available_live === 1 && terminal.is_available === 1;
+}
+
+function isKnownStock(stock: number | null): stock is number {
+  return stock !== null && Number.isFinite(stock) && stock >= 0;
+}
+
 export function rankRoutes(
   market: Market,
   observations: Observation[],
@@ -71,9 +79,7 @@ export function rankRoutes(
   )
     return [];
   const terminals = new Map(
-    market.terminals
-      .filter((t) => t.is_available_live === 1 && t.is_available === 1)
-      .map((t) => [t.id, t]),
+    market.terminals.filter(isAvailableTerminal).map((t) => [t.id, t]),
   );
   const origin = terminals.get(originId);
   if (!origin) return [];
@@ -89,18 +95,21 @@ export function rankRoutes(
       overrides.set(key, o);
   }
   const prices = [...market.prices];
-  for (const o of observations) {
-    if (
-      prices.some(
-        (p) =>
-          p.id_terminal === o.terminalId && p.id_commodity === o.commodityId,
-      )
-    )
-      continue;
-    const name = market.prices.find(
-      (p) => p.id_commodity === o.commodityId,
-    )?.commodity_name;
+  const pairs = new Set(
+    prices.map((p) => `${p.id_terminal}:${p.id_commodity}`),
+  );
+  const commodityNames = new Map<number, string>();
+  for (const price of prices) {
+    if (!commodityNames.has(price.id_commodity))
+      commodityNames.set(price.id_commodity, price.commodity_name);
+  }
+  // Local reports may cover a terminal/commodity pair that UEX hasn't listed.
+  for (const o of overrides.values()) {
+    const pair = `${o.terminalId}:${o.commodityId}`;
+    if (pairs.has(pair)) continue;
+    const name = commodityNames.get(o.commodityId);
     if (!name) continue;
+    pairs.add(pair);
     prices.push({
       id_terminal: o.terminalId,
       id_commodity: o.commodityId,
@@ -113,41 +122,43 @@ export function rankRoutes(
       date_modified: 0,
     });
   }
-  const recentOverride = (p: Price, side: "buy" | "sell") => {
+  // UEX timestamps use seconds; local observations use milliseconds.
+  // Keep UEX when timestamps tie so stale screenshots cannot replace a report.
+  const recentOverride = (p: Price, side: Observation["side"]) => {
     const o = overrides.get(`${p.id_terminal}:${p.id_commodity}:${side}`);
     return o && o.observedAt > p.date_modified * 1000 ? o : undefined;
   };
+  const pricesByCommodity = new Map<number, Price[]>();
+  for (const price of prices) {
+    const entries = pricesByCommodity.get(price.id_commodity);
+    if (entries) entries.push(price);
+    else pricesByCommodity.set(price.id_commodity, [price]);
+  }
   const routes: Route[] = [];
   for (const buy of prices.filter((p) => p.id_terminal === originId)) {
-    const bo = recentOverride(buy, "buy"),
-      buyPrice = bo?.price ?? buy.price_buy;
+    const buyObservation = recentOverride(buy, "buy");
+    const buyPrice = buyObservation?.price ?? buy.price_buy;
     if (!(buyPrice > 0)) continue;
-    for (const sell of prices) {
-      if (
-        sell.id_commodity !== buy.id_commodity ||
-        sell.id_terminal === originId
-      )
-        continue;
+    for (const sell of pricesByCommodity.get(buy.id_commodity) ?? []) {
+      if (sell.id_terminal === originId) continue;
       const destination = terminals.get(sell.id_terminal);
       if (
         !destination ||
         (sameSystem && destination.star_system_name !== origin.star_system_name)
       )
         continue;
-      const so = recentOverride(sell, "sell"),
-        sellPrice = so?.price ?? sell.price_sell;
+      const sellObservation = recentOverride(sell, "sell");
+      const sellPrice = sellObservation?.price ?? sell.price_sell;
       if (!(sellPrice > buyPrice)) continue;
       // UEX scu_buy is supply available to purchase; scu_sell is remaining demand.
-      const supply = buy.scu_buy,
-        demand = sell.scu_sell;
-      const knownSupply =
-        typeof supply === "number" && Number.isFinite(supply) && supply >= 0;
-      const knownDemand =
-        typeof demand === "number" && Number.isFinite(demand) && demand >= 0;
+      const supply = buy.scu_buy;
+      const demand = sell.scu_sell;
+      const knownSupply = isKnownStock(supply);
+      const knownDemand = isKnownStock(demand);
       const quantity = Math.floor(
         Math.min(
           cargo,
-          Math.floor(budget / buyPrice),
+          budget / buyPrice,
           knownSupply ? supply : Infinity,
           knownDemand ? demand : Infinity,
         ),
@@ -164,9 +175,9 @@ export function rankRoutes(
         profit: quantity * (sellPrice - buyPrice),
         cost: quantity * buyPrice,
         margin: ((sellPrice - buyPrice) / buyPrice) * 100,
-        buyTime: bo ? bo.observedAt : buy.date_modified * 1000,
-        sellTime: so ? so.observedAt : sell.date_modified * 1000,
-        local: !!(bo || so),
+        buyTime: buyObservation?.observedAt ?? buy.date_modified * 1000,
+        sellTime: sellObservation?.observedAt ?? sell.date_modified * 1000,
+        local: Boolean(buyObservation || sellObservation),
         unknownStock: !knownSupply || !knownDemand,
       });
     }

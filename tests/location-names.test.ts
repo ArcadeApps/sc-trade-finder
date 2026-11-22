@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { locationLabel, type GameLogState } from "../src/game-log.ts";
+import {
+  locationLabel,
+  type GameLogState,
+} from "../src/features/game-log/game-log.ts";
 const { LocationParser } = createRequire(import.meta.url)(
-  "../electron/game-log.cjs",
+  "../electron/game-log/watcher.cjs",
 );
 const state = (value: Partial<GameLogState>): GameLogState => ({
   path: "/Game.log",

@@ -2,7 +2,7 @@ import {
   inventoryLocationKeys,
   locationAliases,
   locationNames,
-} from "./location-names";
+} from "../../shared/data/location-names";
 
 export interface GameLogState {
   path: string;

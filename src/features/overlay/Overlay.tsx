@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
+import { formatInteger as format } from "../../shared/lib/format";
 import {
   anchors,
   anchorAxes,
   placementStyle,
   type WidgetAnchor,
   type WidgetPlacement,
-} from "./overlay-position";
-import { locationLabel, type GameLogState } from "./game-log";
+} from "./position";
+import { locationLabel, type GameLogState } from "../game-log/game-log";
 
 export const widgetNames = {
   route: "Selected trade route",
@@ -58,9 +59,6 @@ const defaults: OverlaySettings = {
     market: { enabled: false, anchor: "BottomRight", marginX: 24, marginY: 24 },
   },
 };
-const format = (value: number) =>
-  new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
-
 // Widget height follows its live content, so keep the placement bounds current.
 function measureWidget(element: HTMLElement | null) {
   if (!element) return;
@@ -434,9 +432,10 @@ export function OverlayView() {
     document.documentElement.classList.add("overlay-document");
     const desktop = window.desktop;
     if (!desktop) return;
-    let active = true,
-      receivedState = false,
-      receivedData = false;
+    let active = true;
+    // A live event is newer than the initial IPC snapshot, even if it arrives first.
+    let receivedState = false;
+    let receivedData = false;
     const offState = desktop.onOverlayState((state) => {
       receivedState = true;
       if (active) setSettings(state.settings);

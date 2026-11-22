@@ -5,7 +5,7 @@ import { mkdtemp, writeFile, appendFile, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 const { LocationParser, GameLogWatcher } = createRequire(import.meta.url)(
-  "../electron/game-log.cjs",
+  "../electron/game-log/watcher.cjs",
 );
 const event = (location: string) =>
   `<2026-11-19T20:56:48.929Z> [Notice] <RequestLocationInventory> Player[TestPilot] requested inventory for Location[${location}] [Team_CoreGameplayFeatures][Inventory]\r\n`;

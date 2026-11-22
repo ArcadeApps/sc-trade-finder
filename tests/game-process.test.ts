@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 const { isStarCitizenRunning } = createRequire(import.meta.url)(
-  "../electron/game-process.cjs",
+  "../electron/game-log/process.cjs",
 );
 
 test("detects the game process under Wine without matching launcher arguments", async () => {
