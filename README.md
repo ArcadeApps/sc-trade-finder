@@ -80,6 +80,8 @@ Reviewed observations are stored only on this device. A correction is applied on
 ```sh
 npm test
 npm run build
+# Location dropdown placement, mouse selection, and keyboard controls (no network)
+env -u ELECTRON_RUN_AS_NODE npx electron scripts/dropdown-smoke.cjs
 # Tray startup, window visibility, overlay updates while hidden, and full quit
 env -u ELECTRON_RUN_AS_NODE npx electron scripts/tray-smoke.cjs
 # Desktop settings, saved log path, status bar, and live log updates

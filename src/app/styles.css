@@ -364,6 +364,47 @@ h1 > span {
   pointer-events: none;
   color: #83a395;
 }
+@supports (appearance: base-select) {
+  /* Render in the page's top layer. Chromium's native popup can be shifted
+     over its trigger when it would extend above the desktop window. */
+  .select-wrap select,
+  .select-wrap select::picker(select) {
+    appearance: base-select;
+  }
+  .select-wrap select::picker-icon {
+    display: none;
+  }
+  .select-wrap select::picker(select) {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+    position-try-order: most-block-size;
+    margin: 4px 0;
+    min-inline-size: anchor-size(self-inline);
+    max-inline-size: min(600px, calc(100vw - 16px));
+    max-block-size: stretch;
+    overflow: auto;
+    padding: 4px;
+    border: 1px solid #2a3742;
+    border-radius: 5px;
+    background: #101820;
+    color: #e4eaf0;
+    box-shadow: 0 8px 24px #0008;
+  }
+  .select-wrap select option {
+    padding: 8px 10px;
+    border-radius: 3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .select-wrap select option:hover,
+  .select-wrap select option:focus-visible {
+    background: #24483f;
+    outline: none;
+  }
+}
 .config-panel small {
   color: #6c8394;
   font-size: calc(10px * var(--supporting-scale, var(--font-scale, 1.005)));
