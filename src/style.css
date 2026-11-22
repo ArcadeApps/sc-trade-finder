@@ -1394,11 +1394,26 @@ footer button {
   border-style: dashed;
 }
 .import-row-heading label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: 8px;
   color: #b4c4ce;
   font-size: calc(12px * var(--font-scale, 1.005));
+}
+.import-row-heading input[type="checkbox"] {
+  width: auto;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: #5ce4bc;
+}
+.import-row-source {
+  margin-left: auto;
+  text-align: right;
+  color: #8ca6b6;
+  font-size: calc(11px * var(--font-scale, 1.005));
 }
 .import-row .review-grid {
   margin: 12px 0;

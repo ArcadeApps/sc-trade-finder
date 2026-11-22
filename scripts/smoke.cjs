@@ -95,7 +95,7 @@ app.whenReady().then(async () => {
     await wait(()=>[...document.querySelectorAll('.import-row select')].filter((_,i)=>i%2===1).every(s=>s.value==='sell'));
     if(document.querySelector('.review-check input').checked)throw Error('Context changes must reset review');
     change(document.querySelector('.ocr-modal select'),'inventory');
-    await wait(()=>document.querySelectorAll('.import-row').length===2&&[...document.querySelectorAll('.import-row-heading label')].every(l=>l.textContent.includes('Player inventory')));
+    await wait(()=>document.querySelectorAll('.import-row').length===2&&[...document.querySelectorAll('.import-row-source')].every(l=>l.textContent.includes('Player inventory')));
     if(document.querySelectorAll('.ocr-modal > .review-grid select').length!==2)throw Error('Inventory context should hide station tab selector');
     document.querySelector('.review-check input').click();
     await wait(()=>!apply().disabled);

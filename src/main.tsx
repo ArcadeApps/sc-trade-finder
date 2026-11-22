@@ -1473,13 +1473,15 @@ function OcrDialog({
                     }
                     aria-label={`Include commodity ${index + 1}`}
                   />{" "}
-                  Include ·{" "}
+                  Include
+                </label>
+                <span className="import-row-source" title="Listing source">
                   {row.source === "inventory"
                     ? "Player inventory"
                     : row.source === "station"
                       ? "Station"
                       : "Manual entry"}
-                </label>
+                </span>
                 <button
                   aria-label={`Remove commodity ${index + 1}`}
                   disabled={busy}
