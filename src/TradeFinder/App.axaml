@@ -1,0 +1,72 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shad="clr-namespace:ShadUI;assembly=ShadUI"
+             x:Class="TradeFinder.App" RequestedThemeVariant="Dark" Name="SC Trade Finder">
+  <Application.Resources>
+    <Color x:Key="WindowBackgroundColor">#0E0E14</Color>
+    <Color x:Key="TitleBarBackgroundColor">#14141D</Color>
+    <Color x:Key="CardBackgroundColor">#171721</Color>
+    <Color x:Key="BorderColor">#323240</Color>
+    <Color x:Key="PrimaryColor">#A78BFA</Color>
+    <Color x:Key="PrimaryForegroundColor">#170E2C</Color>
+    <Color x:Key="SelectionColor">#211E31</Color>
+    <Color x:Key="PrimaryColor75">#BFA78BFA</Color>
+    <Color x:Key="PrimaryColor50">#80A78BFA</Color>
+    <Color x:Key="PrimaryColor10">#19A78BFA</Color>
+    <SolidColorBrush x:Key="Muted">#AAAABC</SolidColorBrush>
+    <SolidColorBrush x:Key="Accent">#BDA6FF</SolidColorBrush>
+    <SolidColorBrush x:Key="Gain">#64E2B1</SolidColorBrush>
+    <x:Double x:Key="BodySize">14</x:Double>
+    <x:Double x:Key="HeadingSize">20</x:Double>
+    <x:Double x:Key="DetailSize">12</x:Double>
+    <x:Double x:Key="ProfitSize">34</x:Double>
+  </Application.Resources>
+  <Application.Styles>
+    <shad:ShadTheme />
+    <!-- Let Avalonia validate numbers. ShadUI 0.2.4 looks up the template before a name scope exists. -->
+    <Style Selector="NumericUpDown">
+      <Setter Property="shad:NumericUpDownAssist.NumericOnly" Value="False" />
+      <Setter Property="shad:ElementAssist.AttachFocus" Value="" />
+    </Style>
+    <Style Selector="TextBlock, ComboBox, ComboBoxItem, TextBox, Button, CheckBox, NumericUpDown">
+      <Setter Property="TextElement.FontSize" Value="{DynamicResource BodySize}" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="{DynamicResource HeadingSize}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.detail">
+      <Setter Property="FontSize" Value="{DynamicResource DetailSize}" />
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="{DynamicResource DetailSize}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+      <Setter Property="LetterSpacing" Value="0.8" />
+    </Style>
+    <Style Selector="ComboBox, NumericUpDown">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="MinHeight" Value="38" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="MinHeight" Value="34" />
+    </Style>
+    <Style Selector="Button.small">
+      <Setter Property="Padding" Value="12,5" />
+      <Setter Property="MinHeight" Value="30" />
+    </Style>
+    <Style Selector="shad|Card">
+      <Setter Property="Padding" Value="20" />
+      <Setter Property="CornerRadius" Value="12" />
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="16,10" />
+    </Style>
+    <Style Selector="ListBoxItem:selected">
+      <Setter Property="Background" Value="#29223F" />
+    </Style>
+  </Application.Styles>
+</Application>

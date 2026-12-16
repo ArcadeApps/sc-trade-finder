@@ -1,0 +1,149 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Platform;
+
+namespace TradeFinder;
+
+internal sealed class OverlayWindow : Window
+{
+    internal static readonly Dictionary<string, string> Labels = new()
+    {
+        ["route"] = "Selected trade route",
+        ["location"] = "Last detected location",
+        ["cargo"] = "Cargo & budget",
+        ["market"] = "Market status"
+    };
+
+    private readonly Canvas canvas = new() { Background = Brushes.Transparent };
+    private readonly Dictionary<string, TextBlock> values = [];
+    private OverlaySettings layout;
+    private X11Overlay? x11;
+    private bool visible = true;
+    private bool clickThrough;
+
+    public OverlayWindow(OverlaySettings settings)
+    {
+        layout = settings;
+        clickThrough = settings.ClickThrough;
+        Title = "SC Trade Finder Overlay";
+        WindowDecorations = WindowDecorations.None;
+        CanResize = ShowInTaskbar = ShowActivated = Focusable = false;
+        Topmost = true;
+        Background = Brushes.Transparent;
+        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        Content = canvas;
+        foreach (var (id, label) in Labels)
+        {
+            var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, FontSize = 14 };
+            values[id] = text;
+            var widget = new Border
+            {
+                Tag = id,
+                Padding = new(16, 12),
+                Width = 308,
+                CornerRadius = new(10),
+                Background = Brush.Parse("#13131F"),
+                BorderThickness = new(1),
+                BorderBrush = Brush.Parse("#554776"),
+                Child = new StackPanel
+                {
+                    Spacing = 6,
+                    Children =
+                    {
+                        new TextBlock { Text = label.ToUpperInvariant(), FontWeight = FontWeight.SemiBold,
+                            FontSize = 11, Foreground = Brush.Parse("#BDA6FF"), LetterSpacing = 1 },
+                        text
+                    }
+                }
+            };
+            widget.SizeChanged += (_, _) => Place(widget);
+            canvas.Children.Add(widget);
+        }
+        canvas.SizeChanged += (_, _) => ArrangeWidgets();
+        Screens.Changed += (_, _) => Display();
+        // Always allow recovery if another program owns the shortcut.
+        DoubleTapped += (_, _) => { if (!clickThrough) ToggleInput(); };
+    }
+
+    public void Start()
+    {
+        if (OperatingSystem.IsLinux() && TryGetPlatformHandle() is { Handle: not 0 } handle)
+            x11 = new(handle.Handle, Toggle, ToggleInput);
+        if (x11?.NeedsClipping == true)
+        {
+            foreach (var widget in canvas.Children.OfType<Border>()) widget.CornerRadius = new(0);
+            x11.Clip([]);
+            canvas.LayoutUpdated += (_, _) => x11?.Clip(canvas.Children
+                .Where(c => c.IsVisible).Select(c => PixelRect.FromRect(c.Bounds, RenderScaling)).ToArray());
+        }
+        Display();
+    }
+
+    public void Stop()
+    {
+        x11?.Dispose();
+        x11 = null;
+        Close();
+    }
+
+    public void Toggle() { visible = !visible; Display(); }
+    public void ToggleInput() { clickThrough = !clickThrough; x11?.Input(clickThrough); }
+    public void Apply(OverlaySettings settings)
+    {
+        layout = settings;
+        visible = true;
+        clickThrough = layout.ClickThrough;
+        Display();
+    }
+
+    public static string ScreenId(Screen screen) => screen.DisplayName ?? screen.Bounds.ToString();
+
+    private void Display()
+    {
+        var screen = Screens.All.FirstOrDefault(s => ScreenId(s) == layout.DisplayId) ?? Screens.Primary ?? Screens.All.FirstOrDefault();
+        if (screen == null || !visible || !layout.Enabled || x11 == null)
+        {
+            if (IsVisible) Hide();
+            return;
+        }
+        var bounds = screen.Bounds;
+        Width = bounds.Width / screen.Scaling;
+        Height = bounds.Height / screen.Scaling;
+        Position = bounds.Position;
+        ArrangeWidgets();
+        x11.Input(clickThrough);
+        if (!IsVisible) Show();
+        Position = bounds.Position;
+        x11.Raise();
+    }
+
+    private void ArrangeWidgets()
+    {
+        foreach (var control in canvas.Children) Place(control);
+    }
+
+    private void Place(Control control)
+    {
+        var widget = layout.Widgets[(string)control.Tag!];
+        control.IsVisible = widget.Enabled;
+        control.Opacity = layout.Opacity / 100;
+        var point = widget.Position(canvas.Bounds.Size, control.Bounds.Size);
+        Canvas.SetLeft(control, point.X);
+        Canvas.SetTop(control, point.Y);
+    }
+
+    public void Update(Planner planner)
+    {
+        var s = planner.Settings;
+        var location = planner.Location;
+        values["route"].Text = planner.Active is { } route
+            ? $"{route.Commodity}  ·  {route.Volume}\n{route.Origin.Name} → {route.Destination.Name}\n{route.Earnings} aUEC"
+            : "Select a trade terminal to find a route.";
+        values["location"].Text = location.Status ?? location.Detail;
+        values["cargo"].Text = $"{s.Cargo:N0} SCU available\n{s.Budget:N0} aUEC budget";
+        values["market"].Text = planner.Market is { } market
+            ? $"UEX synced  ·  {Routes.Age(market.FetchedAt)}\nVerify community prices in game."
+            : "Waiting for UEX prices";
+    }
+}

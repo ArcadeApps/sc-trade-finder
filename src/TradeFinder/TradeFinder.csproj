@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.4" />
+    <PackageReference Include="ShadUI" Version="0.2.4" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+    <PackageReference Include="LevelDB.Net.Platform" Version="1.1.7" />
+    <AvaloniaResource Include="../../assets/tray-icon.png" Link="Assets/icon.png" />
+    <EmbeddedResource Include="GameLog/location-names.json" />
+    <InternalsVisibleTo Include="TradeFinder.Tests" />
+  </ItemGroup>
+</Project>

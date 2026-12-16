@@ -1,0 +1,80 @@
+<shad:Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shad="clr-namespace:ShadUI;assembly=ShadUI" x:Class="TradeFinder.SettingsWindow"
+             Title="Settings" Width="780" Height="750" MinWidth="600" MinHeight="480" WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="*,Auto" Margin="22" RowSpacing="16">
+    <TabControl>
+      <TabItem Header="Game log">
+        <ScrollViewer>
+          <StackPanel Spacing="16" Margin="0,18,0,0">
+            <TextBlock Classes="heading" Text="Automatic location" />
+            <TextBlock Classes="detail" Text="Follow inventory events in Star Citizen's Game.log while the game is running. The last detected location can lag behind travel." />
+            <shad:Card>
+              <StackPanel Spacing="12">
+                <TextBlock Classes="label" Text="GAME.LOG PATH" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                  <TextBox x:Name="PathField" PlaceholderText="/path/to/StarCitizen/LIVE/Game.log" />
+                  <Button Grid.Column="1" Content="Browse…" Classes="Outline" Click="Browse" />
+                </Grid>
+                <TextBlock Classes="detail" Text="Use the absolute Linux path, including for Proton. Clear it to disable monitoring. Logs stay on this device." />
+              </StackPanel>
+            </shad:Card>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Overlay">
+        <ScrollViewer>
+          <StackPanel Spacing="12" Margin="0,16,0,0">
+            <WrapPanel>
+              <CheckBox x:Name="Enabled" Content="Enable overlay" Margin="0,0,24,0" />
+              <CheckBox x:Name="PassThrough" Content="Click-through" />
+            </WrapPanel>
+            <Grid ColumnDefinitions="2*,*" ColumnSpacing="12">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="MONITOR" />
+                <ComboBox x:Name="Monitor" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Classes="label" Text="OPACITY  ·  %" />
+                <NumericUpDown x:Name="Alpha" Minimum="20" Maximum="100" Increment="5" />
+              </StackPanel>
+            </Grid>
+            <Viewbox Height="208" Stretch="Uniform">
+              <Canvas x:Name="Preview" Background="#211E30" />
+            </Viewbox>
+            <Grid ColumnDefinitions="1.25*,Auto,*" ColumnSpacing="12">
+              <ComboBox x:Name="Widgets" />
+              <CheckBox x:Name="ShowWidget" Grid.Column="1" Content="Visible" />
+              <ComboBox x:Name="Anchor" Grid.Column="2" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="HORIZONTAL MARGIN  ·  PX" />
+                <NumericUpDown x:Name="OffsetX" Maximum="10000" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Classes="label" Text="VERTICAL MARGIN  ·  PX" />
+                <NumericUpDown x:Name="OffsetY" Maximum="10000" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="detail" Text="Ctrl+Shift+Space toggles visibility. Ctrl+Shift+X toggles click-through. When click-through is off, the whole screen captures input. Double-click to restore it." />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Appearance">
+        <ScrollViewer>
+          <StackPanel Margin="0,18,0,0" Spacing="14">
+            <TextBlock Classes="heading" Text="Text size" />
+            <TextBlock Classes="detail" Text="Adjust each group between 80% and 200% in half-percent steps." />
+            <StackPanel x:Name="Scales" Spacing="12" />
+            <Button Content="Reset sizes" Classes="Outline" HorizontalAlignment="Left" Click="Reset" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+      <TextBlock Classes="detail" x:Name="Error" Foreground="#F6C781" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Classes="Outline" Content="Cancel" Click="Cancel" />
+      <Button Grid.Column="2" Classes="Primary" Content="Save settings" Click="Save" />
+    </Grid>
+  </Grid>
+</shad:Window>
