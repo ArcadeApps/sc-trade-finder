@@ -12,13 +12,13 @@ public record Location(string? Name = null, string? Raw = null, string? Id = nul
 
 internal sealed class LocationParser
 {
-    private record Catalog(Dictionary<string, string> LocationNames, Dictionary<string, string> LocationAliases,
+    internal record Catalog(Dictionary<string, string> LocationNames, Dictionary<string, string> LocationAliases,
         Dictionary<string, string> InventoryLocationKeys);
     private static readonly Catalog Names = Load();
     private static Catalog Load()
     {
         using var stream = typeof(LocationParser).Assembly.GetManifestResourceStream("TradeFinder.GameLog.location-names.json")!;
-        return JsonSerializer.Deserialize<Catalog>(stream, JsonSerializerOptions.Web)!;
+        return JsonSerializer.Deserialize(stream, AppJson.Default.Catalog)!;
     }
 
     private string? player;

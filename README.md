@@ -14,13 +14,19 @@ dotnet run --project src/TradeFinder -- --show
 
 Omit `--show` for normal tray startup. The overlay starts enabled by default. Click the tray icon to show or hide the planner. Closing it keeps market updates, log monitoring and the overlay running. Use **Quit SC Trade Finder** in the tray menu to exit. If there is no system tray host, the planner opens directly and closing it exits.
 
-To build a self-contained Linux x64 package, run
+## Publish for Linux x64
+
+The desktop project uses [Native AOT](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/) by default. Build on Linux x64 with the .NET 10 SDK and Clang installed.
 
 ```sh
-dotnet publish src/TradeFinder -c Release -r linux-x64 --self-contained
+dotnet publish src/TradeFinder -c Release -r linux-x64
+cd src/TradeFinder/bin/Release/net10.0/linux-x64/publish
+./TradeFinder --show
 ```
 
-Run `src/TradeFinder/bin/Release/net10.0/linux-x64/publish/TradeFinder --show`. Keep the published directory together. The desktop libraries and optional Tesseract installation are still needed.
+Distribute `TradeFinder`, `libSkiaSharp.so` and `libHarfBuzzSharp.so` together. Keep `TradeFinder.dbg` separately for debugging. The target machine needs the desktop libraries listed above and optional Tesseract for OCR. It does not need .NET installed.
+
+ShadUI 0.2.4 can produce a compiler message about `OnScreenKeyboard+UIHostNoLaunch`. ShadUI only enables that COM keyboard integration on Windows. To publish a conventional self-contained build, add `-p:PublishAot=false --self-contained -o bin/managed` to the publish command.
 
 ## Upgrading from Electron
 

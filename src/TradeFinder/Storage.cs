@@ -32,7 +32,6 @@ public sealed class Settings
 
 internal sealed class Storage(string directory)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private string Preferences => Path.Combine(directory, "companion.json");
     private string Cache => Path.Combine(directory, "market.json");
 
@@ -44,12 +43,12 @@ internal sealed class Storage(string directory)
         try
         {
             if (File.Exists(Preferences))
-                settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Preferences), Json) ?? new();
+                settings = JsonSerializer.Deserialize(File.ReadAllText(Preferences), AppJson.Default.Settings) ?? new();
             else
             {
                 var old = Path.Combine(directory, "settings.json");
                 if (File.Exists(old))
-                    settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(old), Json) ?? new();
+                    settings = JsonSerializer.Deserialize(File.ReadAllText(old), AppJson.Default.Settings) ?? new();
                 var level = Path.Combine(directory, "Local Storage", "leveldb");
                 if (Directory.Exists(level))
                 {
@@ -59,7 +58,7 @@ internal sealed class Storage(string directory)
                 }
             }
             if (market == null && File.Exists(Cache))
-                market = JsonSerializer.Deserialize<Market>(File.ReadAllText(Cache), Market.Json);
+                market = JsonSerializer.Deserialize(File.ReadAllText(Cache), MarketJson.Default.Market);
         }
         catch (Exception ex)
         {
@@ -92,22 +91,22 @@ internal sealed class Storage(string directory)
                     return (bytes[0] == 1 ? Encoding.Latin1 : Encoding.Unicode).GetString(bytes[1..]);
                 }
 
-                var node = JsonSerializer.SerializeToNode(initial, Json)!.AsObject();
+                var node = JsonSerializer.SerializeToNode(initial, AppJson.Default.Settings)!.AsObject();
                 foreach (var key in new[] { "cargo", "budget", "minRoi", "origin", "starSystem", "orbit",
                     "filterMode", "locationMode", "observations", "fontScales" })
                     if (Read(key) is { } data) node[key] = JsonNode.Parse(data);
-                var settings = node.Deserialize<Settings>(Json)!;
+                var settings = node.Deserialize(AppJson.Default.Settings)!;
                 if (settings.FontScales.Count == 0 && Read("fontScale") is { } legacy)
                     foreach (var name in new[] { "body", "headings", "supporting", "profit" })
-                        settings.FontScales[name] = JsonSerializer.Deserialize<double>(legacy);
-                return (settings, Read("market") is { } cache ? JsonSerializer.Deserialize<Market>(cache, Market.Json) : null);
+                        settings.FontScales[name] = JsonSerializer.Deserialize(legacy, AppJson.Default.Double);
+                return (settings, Read("market") is { } cache ? JsonSerializer.Deserialize(cache, MarketJson.Default.Market) : null);
             }
         }
         finally { snapshot.Delete(true); }
     }
 
-    public void Save(Settings settings) => Write(Preferences, JsonSerializer.Serialize(settings, Json));
-    public void SaveMarket(Market market) => Write(Cache, JsonSerializer.Serialize(market, Market.Json));
+    public void Save(Settings settings) => Write(Preferences, JsonSerializer.Serialize(settings, AppJson.Default.Settings));
+    public void SaveMarket(Market market) => Write(Cache, JsonSerializer.Serialize(market, MarketJson.Default.Market));
 
     private void Write(string path, string data)
     {
