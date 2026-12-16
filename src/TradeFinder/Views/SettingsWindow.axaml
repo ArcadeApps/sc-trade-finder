@@ -56,7 +56,7 @@
                 <NumericUpDown x:Name="OffsetY" Maximum="10000" />
               </StackPanel>
             </Grid>
-            <TextBlock Classes="detail" Text="Ctrl+Shift+Space toggles visibility. Ctrl+Shift+X toggles click-through. When click-through is off, the whole screen captures input. Double-click to restore it." />
+            <TextBlock x:Name="OverlayHelp" Classes="detail" Text="Ctrl+Shift+Space toggles visibility. Ctrl+Shift+X toggles click-through. When click-through is off, the whole screen captures input. Double-click to restore it." />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -67,6 +67,17 @@
             <TextBlock Classes="detail" Text="Adjust each group between 80% and 200% in half-percent steps." />
             <StackPanel x:Name="Scales" Spacing="12" />
             <Button Content="Reset sizes" Classes="Outline" HorizontalAlignment="Left" Click="Reset" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem x:Name="Experimental" Header="Experimental">
+        <ScrollViewer>
+          <StackPanel Margin="0,18,0,0" Spacing="12">
+            <TextBlock Classes="heading" Text="Linux display" />
+            <CheckBox x:Name="Wayland" Content="Use native Wayland (experimental)" />
+            <TextBlock Classes="detail" Text="Save, quit from the tray and restart to apply. X11 is the default and is used if Wayland is unavailable." />
+            <TextBlock Classes="detail" Text="Wayland widgets require layer-shell support and always let clicks through. Use the tray to toggle visibility. Global shortcuts are available on X11 only." />
+            <TextBlock x:Name="Backend" Classes="detail" />
           </StackPanel>
         </ScrollViewer>
       </TabItem>

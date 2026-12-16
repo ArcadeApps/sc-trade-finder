@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     private async void OpenSettings(object? sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsWindow(settings);
+        var dialog = new SettingsWindow(settings, Overlay.NativeWayland);
         if (!await dialog.ShowDialog<bool>(this)) return;
         var oldPath = settings.GameLogPath;
         dialog.ApplyTo(settings);

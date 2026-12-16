@@ -7,6 +7,7 @@ namespace TradeFinder;
 
 public sealed class Settings
 {
+    public bool ExperimentalWayland { get; set; }
     public string GameLogPath { get; set; } = "";
     public string FilterMode { get; set; } = "simple";
     public string LocationMode { get; set; } = "manual";
@@ -32,6 +33,9 @@ public sealed class Settings
 
 internal sealed class Storage(string directory)
 {
+    public static Storage Default => new(Path.Combine(Environment.GetFolderPath(
+        Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "sc-trade-finder"));
+
     private string Preferences => Path.Combine(directory, "companion.json");
     private string Cache => Path.Combine(directory, "market.json");
 

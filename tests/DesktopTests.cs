@@ -64,6 +64,36 @@ public class DesktopTests : IDisposable
         import.Close();
     }
 
+    [AvaloniaFact]
+    public void WaylandIsOptInAndPreservesX11InputSettings()
+    {
+        var storage = new Storage(temp.FullName);
+        File.WriteAllText(Path.Combine(temp.FullName, "companion.json"), """{"overlay":{"clickThrough":false}}""");
+        var settings = storage.Load().Settings;
+        var dialog = new SettingsWindow(settings);
+        dialog.Show();
+        var wayland = dialog.FindControl<CheckBox>("Wayland")!;
+        Assert.False(wayland.IsChecked);
+        wayland.IsChecked = true;
+        Assert.False(settings.ExperimentalWayland);
+        dialog.ApplyTo(settings);
+        storage.Save(settings);
+        dialog.Close();
+
+        var saved = storage.Load().Settings;
+        Assert.True(saved.ExperimentalWayland);
+        var native = new SettingsWindow(saved, nativeWayland: true);
+        native.Show();
+        Assert.False(native.FindControl<CheckBox>("PassThrough")!.IsVisible);
+        wayland = native.FindControl<CheckBox>("Wayland")!;
+        Assert.True(wayland.IsChecked);
+        wayland.IsChecked = false;
+        native.ApplyTo(saved);
+        native.Close();
+        Assert.False(saved.ExperimentalWayland);
+        Assert.False(saved.Overlay.ClickThrough);
+    }
+
     [Fact]
     public void SettingsAndCacheMigrateFromElectronWithoutModifyingSource()
     {

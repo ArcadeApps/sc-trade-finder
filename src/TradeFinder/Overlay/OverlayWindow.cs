@@ -19,11 +19,15 @@ internal sealed class OverlayWindow : Window
     private readonly Dictionary<string, TextBlock> values = [];
     private OverlaySettings layout;
     private X11Overlay? x11;
+    private WaylandOverlay? wayland;
+    private readonly Action<string> notify;
+    public bool NativeWayland { get; private set; }
     private bool visible = true;
     private bool clickThrough;
 
-    public OverlayWindow(OverlaySettings settings)
+    public OverlayWindow(OverlaySettings settings, Action<string> notify)
     {
+        this.notify = notify;
         layout = settings;
         clickThrough = settings.ClickThrough;
         Title = "SC Trade Finder Overlay";
@@ -61,15 +65,20 @@ internal sealed class OverlayWindow : Window
             canvas.Children.Add(widget);
         }
         canvas.SizeChanged += (_, _) => ArrangeWidgets();
-        Screens.Changed += (_, _) => Display();
+
         // Always allow recovery if another program owns the shortcut.
         DoubleTapped += (_, _) => { if (!clickThrough) ToggleInput(); };
     }
 
-    public void Start()
+    public void Start(bool experimentalWayland)
     {
-        if (OperatingSystem.IsLinux() && TryGetPlatformHandle() is { Handle: not 0 } handle)
+        if (!OperatingSystem.IsLinux()) return;
+        // The Wayland preference can fall back to X11 at startup. Only pass an XID to Xlib.
+        if (TryGetPlatformHandle() is { HandleDescriptor: "XID", Handle: not 0 } handle)
             x11 = new(handle.Handle, Toggle, ToggleInput);
+        else if (experimentalWayland)
+            NativeWayland = true;
+        Screens.Changed += ScreensChanged;
         if (x11?.NeedsClipping == true)
         {
             foreach (var widget in canvas.Children.OfType<Border>()) widget.CornerRadius = new(0);
@@ -80,8 +89,13 @@ internal sealed class OverlayWindow : Window
         Display();
     }
 
+    private void ScreensChanged(object? sender, EventArgs e) => Display();
+
     public void Stop()
     {
+        Screens.Changed -= ScreensChanged;
+        wayland?.Dispose();
+        wayland = null;
         x11?.Dispose();
         x11 = null;
         Close();
@@ -102,6 +116,17 @@ internal sealed class OverlayWindow : Window
     private void Display()
     {
         var screen = Screens.All.FirstOrDefault(s => ScreenId(s) == layout.DisplayId) ?? Screens.Primary ?? Screens.All.FirstOrDefault();
+        if (NativeWayland)
+        {
+            wayland?.Dispose();
+            wayland = null;
+            if (screen != null && visible && layout.Enabled && layout.Widgets.Values.Any(w => w.Enabled))
+            {
+                wayland = new(notify);
+                wayland.Show(screen, canvas.Children, layout);
+            }
+            return;
+        }
         if (screen == null || !visible || !layout.Enabled || x11 == null)
         {
             if (IsVisible) Hide();
@@ -145,5 +170,6 @@ internal sealed class OverlayWindow : Window
         values["market"].Text = planner.Market is { } market
             ? $"UEX synced  ·  {Routes.Age(market.FetchedAt)}\nVerify community prices in game."
             : "Waiting for UEX prices";
+        wayland?.Update();
     }
 }

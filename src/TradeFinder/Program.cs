@@ -7,8 +7,18 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        var builder = AppBuilder.Configure<App>();
-        if (OperatingSystem.IsLinux()) builder.UseX11().UseSkia().UseHarfBuzz();
+        var storage = Storage.Default;
+        var state = storage.Load();
+        var builder = AppBuilder.Configure(() => new App
+        {
+            CreateWindow = () => new MainWindow(storage, state)
+        });
+        if (OperatingSystem.IsLinux())
+        {
+            builder.UseX11().UseSkia().UseHarfBuzz();
+            if (state.Settings.ExperimentalWayland && !args.Contains("--x11"))
+                builder.UseWaylandWithFallback();
+        }
         else builder.UsePlatformDetect();
         builder.WithInterFont().LogToTrace().StartWithClassicDesktopLifetime(args);
     }

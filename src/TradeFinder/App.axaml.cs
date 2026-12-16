@@ -9,6 +9,8 @@ namespace TradeFinder;
 
 public partial class App : Application
 {
+    internal Func<MainWindow> CreateWindow { get; init; } = () => new MainWindow();
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     // A session bus can exist without a desktop panel to receive the tray icon.
@@ -34,7 +36,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var window = new MainWindow();
+            var window = CreateWindow();
             var show = new NativeMenuItem("Show main window");
             var quit = new NativeMenuItem("Quit SC Trade Finder");
             var toggle = new NativeMenuItem("Toggle overlay");
@@ -84,6 +86,7 @@ public partial class App : Application
             {
                 desktop.MainWindow = window;
                 window.Start();
+                input.IsEnabled = !window.Overlay.NativeWayland;
                 hasTray = await HasTray(tray);
                 if (!quitting && (desktop.Args?.Contains("--show") == true || !hasTray)) Show();
             });

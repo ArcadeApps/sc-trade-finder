@@ -6,13 +6,21 @@ A Linux desktop trading companion for Star Citizen on Proton, written in C# with
 
 ## Run
 
-Install the .NET 10 SDK and run outside Proton. The desktop needs X11 or XWayland, the usual Avalonia Linux libraries, libX11, libX11-xcb, libxcb and libXext. For local screenshot recognition, install Tesseract 5 and its English language data. Manual corrections work without Tesseract.
+Install the .NET 10 SDK and run outside Proton. The default backend needs X11 or XWayland, the usual Avalonia Linux libraries, libX11, libX11-xcb, libxcb and libXext. For local screenshot recognition, install Tesseract 5 and its English language data. Manual corrections work without Tesseract.
 
 ```sh
 dotnet run --project src/TradeFinder -- --show
 ```
 
 Omit `--show` for normal tray startup. The overlay starts enabled by default. Click the tray icon to show or hide the planner. Closing it keeps market updates, log monitoring and the overlay running. Use **Quit SC Trade Finder** in the tray menu to exit. If there is no system tray host, the planner opens directly and closing it exits.
+
+### Experimental native Wayland
+
+Enable **Settings → Experimental → Use native Wayland**, save, then quit the app from the tray and relaunch. The same tab shows the active backend. The app falls back to X11 if it cannot connect to Wayland. Run with `--x11 --show` to bypass the preference for one launch.
+
+On a Wayland-only desktop, set `"experimentalWayland": true` in `$XDG_CONFIG_HOME/sc-trade-finder/companion.json` (normally `~/.config/sc-trade-finder/companion.json`) before launching. If the file is new, use `{"experimentalWayland":true}`.
+
+The native overlay requires a compositor with `zwlr_layer_shell_v1`. Without it, the planner still works and reports the missing support. Wayland widgets always pass clicks through. Use the tray or **Settings → Overlay** to toggle visibility. Global shortcuts and the click-through toggle are X11-only.
 
 ## Publish for Linux x64
 
@@ -67,11 +75,13 @@ This experimental location follows inventory events and may lag behind travel. U
 
 **Settings → Overlay** lets you select a monitor, change opacity and input behavior, and place the trade, location, cargo and market widgets. Click a widget in the preview or choose it from the list. Pick one of nine anchors and set pixel margins. Centered axes allow signed offsets. A disconnected screen falls back to the primary display.
 
+On X11 and XWayland, the following controls are available.
+
 - `Ctrl+Shift+Space` toggles overlay visibility while enabled.
 - `Ctrl+Shift+X` temporarily toggles click-through. Saving settings or restarting restores the saved preference. Both toggles are also in the tray menu.
 - Click-through starts enabled. Turning it off can capture input across the monitor. Double-click the overlay to restore it.
 
-The overlay uses an unmanaged X11 window. On desktops without a compositor its bounds are clipped to visible widgets. Fullscreen stacking and global shortcuts can depend on the compositor and XWayland configuration. Try borderless mode if a fullscreen game covers the widgets. The companion does not inject into the game.
+The X11 overlay uses an unmanaged window. On desktops without a compositor its bounds are clipped to visible widgets. Fullscreen stacking and global shortcuts can depend on the compositor and XWayland configuration. Try borderless mode if a fullscreen game covers the widgets. The companion does not inject into the game.
 
 ## Development
 

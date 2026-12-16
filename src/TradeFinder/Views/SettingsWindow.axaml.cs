@@ -19,9 +19,17 @@ public partial class SettingsWindow : ShadUI.Window
     }
 
     public SettingsWindow() : this(new Settings()) { }
-    internal SettingsWindow(Settings settings)
+    internal SettingsWindow(Settings settings, bool nativeWayland = false)
     {
         InitializeComponent();
+        Experimental.IsVisible = OperatingSystem.IsLinux();
+        Wayland.IsChecked = settings.ExperimentalWayland;
+        Backend.Text = nativeWayland ? "Currently using Wayland." : "Currently using X11.";
+        if (nativeWayland)
+        {
+            PassThrough.IsVisible = false;
+            OverlayHelp.Text = "Wayland widgets are click-through. Toggle visibility from the tray.";
+        }
         PathField.Text = settings.GameLogPath;
         draft = settings.Overlay.Normalize();
         Enabled.IsChecked = draft.Enabled;
@@ -178,6 +186,7 @@ public partial class SettingsWindow : ShadUI.Window
 
     internal void ApplyTo(Settings settings)
     {
+        settings.ExperimentalWayland = Wayland.IsChecked == true;
         settings.GameLogPath = PathField.Text?.Trim() ?? "";
         settings.Overlay = draft.Normalize();
         settings.FontScales = scales.ToDictionary(x => x.Key, x => (double)(x.Value.Value ?? 100.5m));

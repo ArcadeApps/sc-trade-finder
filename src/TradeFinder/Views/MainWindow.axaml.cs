@@ -19,18 +19,20 @@ public partial class MainWindow : ShadUI.Window
     private long ageMinute;
     internal OverlayWindow Overlay { get; }
 
-    public MainWindow() : this(new Storage(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "sc-trade-finder"))) { }
+    public MainWindow() : this(Storage.Default) { }
 
-    internal MainWindow(Storage storage)
+    internal MainWindow(Storage storage) : this(storage, storage.Load()) { }
+
+    internal MainWindow(Storage storage, (Settings Settings, Market? Market, string? Warning) state)
     {
         this.storage = storage;
-        (settings, var cache, var warning) = storage.Load();
+        (settings, var cache, var warning) = state;
         planner = new(settings);
         planner.SetMarket(cache);
         monitor = new(settings.GameLogPath);
         ApplyFonts();
         InitializeComponent();
-        Overlay = new(settings.Overlay);
+        Overlay = new(settings.Overlay, Notify);
         if (warning != null) Notify(warning);
         Cargo.Value = settings.Cargo;
         Budget.Value = settings.Budget;
@@ -92,7 +94,7 @@ public partial class MainWindow : ShadUI.Window
 
     internal void Start()
     {
-        Overlay.Start();
+        Overlay.Start(settings.ExperimentalWayland);
         poll.Start();
         refreshTimer.Start();
         _ = Poll();
