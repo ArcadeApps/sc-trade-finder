@@ -62,8 +62,8 @@
                 <NumericUpDown x:Name="Cargo" Minimum="1" Maximum="100000" FormatString="N0" />
               </StackPanel>
               <StackPanel x:Name="BudgetField" Grid.Column="2" Spacing="7">
-                <TextBlock Classes="label" Text="BUDGET  ·  aUEC" TextWrapping="Wrap" />
-                <NumericUpDown x:Name="Budget" Minimum="0" Maximum="1000000000000" Increment="1000" FormatString="N0" />
+                <TextBlock x:Name="BudgetLabel" Classes="label" Text="BUDGET  ·  aUEC" TextWrapping="Wrap" />
+                <NumericUpDown x:Name="Budget" Minimum="0" Maximum="9223372036854775807" Increment="1000" FormatString="N0" />
               </StackPanel>
               <StackPanel Grid.Column="2" x:Name="RoiField" Spacing="7">
                 <TextBlock Classes="label" Text="MIN. ROI  ·  %" TextWrapping="Wrap" />
@@ -71,7 +71,7 @@
               </StackPanel>
             </Grid>
             <WrapPanel x:Name="Options">
-              <CheckBox x:Name="Automatic" Content="Follow Game.log" Margin="0,0,24,0" />
+              <CheckBox x:Name="Automatic" Content="Follow telemetry" Margin="0,0,24,0" />
               <CheckBox x:Name="SameSystem" Content="Same system only" />
             </WrapPanel>
           </StackPanel>
@@ -81,7 +81,7 @@
             <TextBlock x:Name="EmptyTitle" Classes="heading" HorizontalAlignment="Center" TextWrapping="Wrap" />
             <TextBlock x:Name="EmptyHint" Classes="detail" TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="490" />
             <WrapPanel HorizontalAlignment="Center">
-              <Button x:Name="Setup" Classes="Primary" Click="OpenSettings" Content="Choose Game.log" Margin="0,0,8,0" />
+              <Button x:Name="Setup" Classes="Primary" Click="OpenSettings" Content="Set up telemetry" Margin="0,0,8,0" />
               <Button x:Name="Manual" Classes="Outline" Content="Select manually" />
             </WrapPanel>
           </StackPanel>
@@ -163,7 +163,7 @@
         <Button Classes="Ghost small" Click="OpenSettings" HorizontalAlignment="Left">
           <StackPanel Orientation="Horizontal" Spacing="9">
             <Ellipse x:Name="Indicator" Width="7" Height="7" Fill="{StaticResource Accent}" />
-            <TextBlock x:Name="LogStatus" Classes="detail" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="TelemetryStatus" Classes="detail" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Button>
         <Button Grid.Column="1" Classes="Ghost small" Content="UEX ↗" Click="OpenUex" />

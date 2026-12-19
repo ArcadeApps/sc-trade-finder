@@ -30,7 +30,9 @@ public partial class SettingsWindow : ShadUI.Window
             PassThrough.IsVisible = false;
             OverlayHelp.Text = "Wayland widgets are click-through. Toggle visibility from the tray.";
         }
-        PathField.Text = settings.GameLogPath;
+        PathField.Text = settings.TelemetryProfile;
+        Passphrase.Text = settings.SessionPassphrase;
+        LiveBalance.IsChecked = settings.UseLiveBalance;
         draft = settings.Overlay.Normalize();
         Enabled.IsChecked = draft.Enabled;
         PassThrough.IsChecked = draft.ClickThrough;
@@ -157,8 +159,8 @@ public partial class SettingsWindow : ShadUI.Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new()
         {
-            Title = "Choose Star Citizen Game.log",
-            FileTypeFilter = [new("Game logs") { Patterns = ["*.log"] }, FilePickerFileTypes.All]
+            Title = "Choose Star Citizen profile attributes.xml",
+            FileTypeFilter = [new("Game profile") { Patterns = ["attributes.xml"] }, FilePickerFileTypes.All]
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) PathField.Text = path;
     }
@@ -174,7 +176,12 @@ public partial class SettingsWindow : ShadUI.Window
         string path = PathField.Text?.Trim() ?? "";
         if (path.Length > 0 && (!Path.IsPathFullyQualified(path) || path.Contains((char)0) || path.Length > 4096 || Directory.Exists(path)))
         {
-            Error.Text = "Enter an absolute path to Game.log or leave it empty.";
+            Error.Text = "Enter an absolute path to attributes.xml or leave it empty.";
+            return;
+        }
+        if (Passphrase.Text is { Length: > 0 } key && !TelemetryMonitor.Valid(key))
+        {
+            Error.Text = "Use up to 128 printable ASCII characters for the passphrase.";
             return;
         }
         draft.DisplayId = (Monitor.SelectedItem as Display)?.Id ?? "primary";
@@ -187,7 +194,9 @@ public partial class SettingsWindow : ShadUI.Window
     internal void ApplyTo(Settings settings)
     {
         settings.ExperimentalWayland = Wayland.IsChecked == true;
-        settings.GameLogPath = PathField.Text?.Trim() ?? "";
+        settings.TelemetryProfile = PathField.Text?.Trim() ?? "";
+        settings.SessionPassphrase = Passphrase.Text ?? "";
+        settings.UseLiveBalance = LiveBalance.IsChecked == true;
         settings.Overlay = draft.Normalize();
         settings.FontScales = scales.ToDictionary(x => x.Key, x => (double)(x.Value.Value ?? 100.5m));
     }

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using LevelDB.Platform;
 
 namespace TradeFinder;
@@ -8,7 +9,24 @@ namespace TradeFinder;
 public sealed class Settings
 {
     public bool ExperimentalWayland { get; set; }
-    public string GameLogPath { get; set; } = "";
+    public string TelemetryProfile { get; set; } = "";
+    [JsonIgnore] public string SessionPassphrase { get; set; } = "";
+    public bool UseLiveBalance { get; set; }
+
+    // Migrate old installations without keeping a log path or copying a secret.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GameLogPath
+    {
+        get => null;
+        set
+        {
+            if (string.IsNullOrEmpty(value) || !Path.IsPathFullyQualified(value)) return;
+            var root = Path.GetDirectoryName(value);
+            if (root == null) return;
+            var user = Directory.Exists(Path.Combine(root, "USER")) ? "USER" : "user";
+            TelemetryProfile = Path.Combine(root, user, "client", "0", "Profiles", "default", "attributes.xml");
+        }
+    }
     public string FilterMode { get; set; } = "simple";
     public string LocationMode { get; set; } = "manual";
     public int Origin { get; set; }
@@ -68,6 +86,7 @@ internal sealed class Storage(string directory)
         {
             warning = $"Could not load all local data. {ex.Message}";
         }
+        settings.TelemetryProfile ??= "";
         settings.Overlay = (settings.Overlay ?? new()).Normalize();
         settings.Observations ??= [];
         settings.FontScales ??= new();

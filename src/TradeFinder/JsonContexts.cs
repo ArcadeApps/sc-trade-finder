@@ -5,7 +5,7 @@ namespace TradeFinder;
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(Settings))]
-[JsonSerializable(typeof(LocationParser.Catalog))]
+[JsonSerializable(typeof(TelemetrySnapshot.Catalog))]
 [JsonSerializable(typeof(double))]
 internal partial class AppJson : JsonSerializerContext;
 

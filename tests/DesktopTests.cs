@@ -41,6 +41,20 @@ public class DesktopTests : IDisposable
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData("", "", true)]
+    [InlineData("/game/attributes.xml", "", false)]
+    [InlineData("", "session-only", false)]
+    public void StartingLocationCardOnlyAppearsWithoutTelemetrySetup(string profile, string passphrase, bool visible)
+    {
+        var settings = new Settings { TelemetryProfile = profile, SessionPassphrase = passphrase };
+        var window = new MainWindow(new Storage(temp.FullName), (settings, TradingTests.Example(), null));
+        window.Show();
+        Assert.Equal(visible, window.FindControl<ShadUI.Card>("EmptyCard")!.IsVisible);
+        window.Stop();
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void SettingsAreDraftsAndPriceReviewIsMandatory()
     {
@@ -62,6 +76,30 @@ public class DesktopTests : IDisposable
         Assert.False(apply.IsEnabled);
         Assert.False(import.FindControl<ComboBox>("Side")!.IsEnabled);
         import.Close();
+    }
+
+    [AvaloniaFact]
+    public void TelemetrySettingsPersistOnlyProfilePathAndBudgetPreference()
+    {
+        var storage = new Storage(temp.FullName);
+        var settings = new Settings();
+        var dialog = new SettingsWindow(settings);
+        dialog.Show();
+        dialog.FindControl<TextBox>("PathField")!.Text = "/game/attributes.xml";
+        dialog.FindControl<TextBox>("Passphrase")!.Text = "session-only";
+        dialog.FindControl<CheckBox>("LiveBalance")!.IsChecked = true;
+        Assert.Empty(settings.SessionPassphrase);
+        dialog.ApplyTo(settings);
+        dialog.Close();
+        Assert.Equal("session-only", settings.SessionPassphrase);
+        storage.Save(settings);
+        var json = File.ReadAllText(Path.Combine(temp.FullName, "companion.json"));
+        Assert.DoesNotContain("session-only", json);
+        Assert.DoesNotContain("gameLogPath", json);
+        var saved = storage.Load().Settings;
+        Assert.Equal("/game/attributes.xml", saved.TelemetryProfile);
+        Assert.True(saved.UseLiveBalance);
+        Assert.Empty(saved.SessionPassphrase);
     }
 
     [AvaloniaFact]
@@ -128,7 +166,7 @@ public class DesktopTests : IDisposable
         Assert.Equal(650000, s.Budget);
         Assert.Equal("Stanton", s.StarSystem);
         Assert.Equal(112.5, s.Scale("body"));
-        Assert.Equal("/games/Game.log", s.GameLogPath);
+        Assert.Equal("/games/user/client/0/Profiles/default/attributes.xml", s.TelemetryProfile);
         Assert.False(s.Overlay.Enabled);
         Assert.Equal("Center", s.Overlay.Widgets["route"].Anchor);
         Assert.Equal(24, s.Overlay.Widgets["route"].MarginX);

@@ -14,8 +14,9 @@ public partial class MainWindow : ShadUI.Window
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromMinutes(30) };
-    private LogMonitor monitor;
-    private bool polling, updating, loading, compact;
+    private TelemetryMonitor? monitor;
+    private CancellationTokenSource? connection;
+    private bool updating, loading, compact;
     private long ageMinute;
     internal OverlayWindow Overlay { get; }
 
@@ -29,7 +30,6 @@ public partial class MainWindow : ShadUI.Window
         (settings, var cache, var warning) = state;
         planner = new(settings);
         planner.SetMarket(cache);
-        monitor = new(settings.GameLogPath);
         ApplyFonts();
         InitializeComponent();
         Overlay = new(settings.Overlay, Notify);
@@ -74,7 +74,7 @@ public partial class MainWindow : ShadUI.Window
             field.ValueChanged += (_, _) => Change(() =>
             {
                 settings.Cargo = Cargo.Value ?? 0;
-                settings.Budget = Budget.Value ?? 0;
+                if (field == Budget && !planner.LiveBudget) settings.Budget = Budget.Value ?? 0;
                 settings.MinRoi = Roi.Value ?? 0;
                 planner.Calculate(field != Roi);
             });
@@ -88,7 +88,7 @@ public partial class MainWindow : ShadUI.Window
         SizeChanged += (_, _) => LayoutSummary();
         Refresh.Click += async (_, _) => await RefreshMarket();
         refreshTimer.Tick += async (_, _) => await RefreshMarket();
-        poll.Tick += async (_, _) => await Poll();
+        poll.Tick += (_, _) => Poll();
         RenderPlanner();
     }
 
@@ -97,13 +97,14 @@ public partial class MainWindow : ShadUI.Window
         Overlay.Start(settings.ExperimentalWayland);
         poll.Start();
         refreshTimer.Start();
-        _ = Poll();
+        Connect();
         _ = RefreshMarket();
     }
 
     internal void Stop()
     {
         lifetime.Cancel();
+        Disconnect();
         poll.Stop();
         refreshTimer.Stop();
         Overlay.Stop();
@@ -141,23 +142,60 @@ public partial class MainWindow : ShadUI.Window
         catch (Exception ex) { Notify($"Changes are active for this session only. {ex.Message}"); }
     }
 
-    private async Task Poll()
+    private void Disconnect()
     {
-        if (polling) return;
-        polling = true;
-        var current = monitor;
-        try
+        connection?.Cancel();
+        connection?.Dispose();
+        connection = null;
+        monitor = null;
+    }
+
+    private async void Connect()
+    {
+        Disconnect();
+        connection = new();
+        var token = connection.Token;
+        var current = monitor = new TelemetryMonitor(settings.TelemetryProfile, settings.SessionPassphrase);
+        Poll();
+        try { await Task.Run(() => current.Run(token), token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
         {
-            var location = await Task.Run(() => current.Poll());
-            if (current != monitor || lifetime.IsCancellationRequested) return;
-            if (location != planner.Location)
-            {
-                planner.Detect(location);
-                RenderPlanner();
-            }
-            else if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60 != ageMinute) ShowTrade();
+            if (monitor != current) return;
+            Disconnect();
+            planner.Detect(new(Status: $"Telemetry stopped ({ex.GetType().Name}) · Check Settings"));
+            RenderPlanner();
         }
-        finally { polling = false; }
+    }
+
+    private void Poll()
+    {
+        if (monitor == null) return;
+        var snapshot = monitor.Latest;
+        var previous = planner.Telemetry;
+        if (snapshot != previous)
+        {
+            planner.Detect(snapshot);
+            if (snapshot.Name != previous.Name || snapshot.SystemName != previous.SystemName ||
+                snapshot.Balance != previous.Balance || snapshot.Status != previous.Status)
+            {
+                RenderPlanner();
+                return;
+            }
+            ShowTelemetry();
+            Overlay.Update(planner);
+        }
+        if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60 != ageMinute) ShowTrade();
+    }
+
+    private void ShowTelemetry()
+    {
+        var state = planner.Telemetry;
+        DetectedName.Text = state.Label;
+        TelemetryStatus.Text = state.Detail;
+        ToolTip.SetTip(TelemetryStatus, string.Join("\n", new[] { state.Hierarchy ?? state.Label,
+            state.Id, state.Vehicle, state.Travel }.Where(s => !string.IsNullOrEmpty(s))));
+        Indicator.Fill = new SolidColorBrush(Color.Parse(state.Balance == null ? "#BDA6FF" : "#64E2B1"));
     }
 
     private async Task RefreshMarket()
@@ -196,7 +234,6 @@ public partial class MainWindow : ShadUI.Window
             LayoutSummary();
             var simple = planner.Simple;
             var auto = planner.Automatic;
-            var location = planner.Location;
             Simple.Classes.Set("Primary", simple);
             Simple.Classes.Set("Ghost", !simple);
             Advanced.Classes.Set("Primary", !simple);
@@ -205,7 +242,10 @@ public partial class MainWindow : ShadUI.Window
             Detected.IsVisible = simple;
             Grid.SetColumn(CargoField, simple ? 1 : 0);
             Grid.SetColumn(BudgetField, simple ? 2 : 1);
-            DetectedName.Text = location.Label;
+            ShowTelemetry();
+            BudgetLabel.Text = planner.LiveBudget ? "LIVE BALANCE  ·  aUEC" : "BUDGET  ·  aUEC";
+            Budget.IsEnabled = !planner.LiveBudget;
+            if (Budget.Value != planner.Budget) Budget.Value = planner.Budget;
             Systems.ItemsSource = planner.Terminals.Select(t => t.StarSystemName).Distinct().Order().ToArray();
             var system = auto ? planner.Origin?.StarSystemName ?? planner.Choices.FirstOrDefault()?.StarSystemName : settings.StarSystem;
             Systems.SelectedItem = system;
@@ -221,10 +261,6 @@ public partial class MainWindow : ShadUI.Window
             Terminals.IsEnabled = planner.Choices.Length > 1;
             Import.IsEnabled = planner.Market != null;
             History.Content = $"Price overrides ({settings.Observations.Count})";
-            LogStatus.Text = location.Name != null && location.Status == null ? location.Detail : location.Label;
-            LogStatus.MaxWidth = Math.Max(165, Bounds.Width - 340);
-            ToolTip.SetTip(LogStatus, $"{location.Label}  {location.Raw}  {location.Id}  {location.Time}");
-            Indicator.Fill = new SolidColorBrush(Color.Parse(location.Name == null ? "#BDA6FF" : "#64E2B1"));
             Count.Text = $"Available routes   {planner.Ranked.Length:N0}";
             Table.IsVisible = planner.Ranked.Length > 0;
             RouteList.ItemsSource = planner.Ranked.Take(30).ToArray();
@@ -243,19 +279,22 @@ public partial class MainWindow : ShadUI.Window
         if (!loading) Sync.Text = market == null ? "Offline" : Routes.Age(market.FetchedAt);
         Overlay.Update(planner);
         Recommendation.IsVisible = route != null;
-        EmptyCard.IsVisible = route == null;
+        var waitingForLocation = planner.Automatic && planner.Telemetry.Name == null;
+        var telemetryConfigured = settings.TelemetryProfile.Length > 0 || settings.SessionPassphrase.Length > 0;
+        EmptyCard.IsVisible = route == null && !(waitingForLocation && telemetryConfigured);
         if (route == null)
         {
-            var waiting = planner.Automatic && planner.Choices.Length == 0;
-            Setup.IsVisible = Manual.IsVisible = waiting;
-            if (waiting && market != null && planner.Location.Name is { } location)
+            if (!EmptyCard.IsVisible) return;
+            Setup.IsVisible = Manual.IsVisible = waitingForLocation;
+            if (planner.Automatic && planner.Choices.Length == 0 && market != null && planner.Telemetry.Name is { } location)
             {
+                Manual.IsVisible = true;
                 EmptyTitle.Text = "No matching trade terminal";
                 EmptyHint.Text = $"UEX has no available terminal matching {location}. Choose a terminal manually or wait for the next detection.";
                 return;
             }
-            (EmptyTitle.Text, EmptyHint.Text) = waiting
-                ? ("Set your starting location", "Choose Game.log to follow your location in Star Citizen, or pick a terminal manually in Advanced mode.")
+            (EmptyTitle.Text, EmptyHint.Text) = waitingForLocation
+                ? ("Set your starting location", "Enable Game Telemetry in Star Citizen and connect in Settings, or choose a terminal manually.")
                 : market == null ? ("Waiting for market data", "Refresh to load prices and terminals from UEX.")
                 : planner.Origin == null ? ("Choose a buy terminal", "Select a star system, orbit and terminal to see profitable routes.")
                 : ("No profitable routes", "Check your cargo space and budget, or adjust the filters to see more destinations.");
@@ -287,7 +326,7 @@ public partial class MainWindow : ShadUI.Window
         Grid.SetColumnSpan(ProfitPanel, narrow ? 2 : 1);
         Grid.SetRow(ProfitPanel, narrow ? 1 : 0);
         ProfitPanel.Margin = new Thickness(0, narrow ? 16 : 0, 0, 0);
-        LogStatus.MaxWidth = Math.Max(165, Bounds.Width - 340);
+        TelemetryStatus.MaxWidth = Math.Max(165, Bounds.Width - 340);
     }
 
     private void ToggleCompact(object? sender, RoutedEventArgs e)

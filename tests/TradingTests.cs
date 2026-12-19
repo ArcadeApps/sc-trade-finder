@@ -115,7 +115,7 @@ public class TradingTests
         Assert.Equal(2, p.Active?.Origin.Id);
         p.SelectRoute(p.Ranked[1]);
         Assert.Equal(1, p.Origin?.Id);
-        p.Detect(new("Area18", Time: "later"));
+        p.Detect(new("Area18", Balance: 5000));
         p.SetMarket(m);
         Assert.Equal(1, p.Active?.Origin.Id);
         p.Detect(new("Lorville"));

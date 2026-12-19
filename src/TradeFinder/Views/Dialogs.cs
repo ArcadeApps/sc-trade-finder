@@ -11,17 +11,13 @@ public partial class MainWindow
     {
         var dialog = new SettingsWindow(settings, Overlay.NativeWayland);
         if (!await dialog.ShowDialog<bool>(this)) return;
-        var oldPath = settings.GameLogPath;
+        var previous = (settings.TelemetryProfile, settings.SessionPassphrase);
         dialog.ApplyTo(settings);
         ApplyFonts();
         Save();
         Overlay.Apply(settings.Overlay);
-        if (oldPath != settings.GameLogPath)
-        {
-            monitor = new(settings.GameLogPath);
-            planner.Detect(new());
-            await Poll();
-        }
+        if (monitor == null || previous != (settings.TelemetryProfile, settings.SessionPassphrase)) Connect();
+        planner.Calculate(true);
         RenderPlanner();
     }
 

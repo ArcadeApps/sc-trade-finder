@@ -1,0 +1,228 @@
+using Grpc.Core;
+using TradeFinder.Telemetry;
+using Xunit;
+
+namespace TradeFinder.Tests;
+
+public class TelemetryTests
+{
+    private static TelemetryStreamResponse InGame() => new()
+    {
+        Game = new() { State = GameState.InGame },
+        Actor = new()
+        {
+            State = new()
+            {
+                UecBalance = 375,
+                Location = new()
+                {
+                    Hierarchy =
+                    {
+                        new LocationName { Id = "StantonSolarSystem", DisplayName = "Stanton System" },
+                        new LocationName { Id = "StantonStar", DisplayName = "Stanton" },
+                        new LocationName { Id = "Stanton3", DisplayName = "ArcCorp" },
+                        new LocationName { Id = "Stanton3_Area18", DisplayName = "Zone 18" }
+                    }
+                }
+            }
+        }
+    };
+
+    [Fact]
+    public void LocationUsesStableIdAndFallsBackToNewDisplayNames()
+    {
+        var frame = InGame();
+        var state = TelemetrySnapshot.From(frame);
+        Assert.Equal("Area18", state.Name);
+        Assert.Equal("Stanton", state.SystemName);
+        Assert.Equal("Stanton System → Stanton → ArcCorp → Area18", state.Hierarchy);
+        Assert.Equal(375, state.Balance);
+        var planner = new Planner(new());
+        planner.SetMarket(TradingTests.Example());
+        planner.Detect(state);
+        Assert.Equal(2, planner.Choices.Length);
+        planner.Detect(state with { SystemName = "Pyro" });
+        Assert.Empty(planner.Choices);
+        var places = frame.Actor.State.Location.Hierarchy;
+        places[^1] = new() { Id = "new", DisplayName = "New station" };
+        Assert.Equal("New station", TelemetrySnapshot.From(frame).Name);
+        places.Clear();
+        Assert.Null(TelemetrySnapshot.From(frame).Name);
+        Assert.Equal(375, TelemetrySnapshot.From(frame).Balance);
+    }
+
+    [Fact]
+    public void SessionChangesClearLiveDataAndAutomaticRoutes()
+    {
+        var frame = InGame();
+        var planner = new Planner(new() { UseLiveBalance = true, Budget = 650 });
+        planner.SetMarket(TradingTests.Example());
+        planner.Detect(TelemetrySnapshot.From(frame));
+        Assert.Equal(3, planner.Active?.Quantity);
+        frame.Actor.State.UecBalance = 0;
+        planner.Detect(TelemetrySnapshot.From(frame));
+        Assert.Null(planner.Active);
+        foreach (var state in new[] { GameState.Loading, GameState.FrontEnd, GameState.Unspecified })
+        {
+            frame.Game.State = state;
+            planner.Detect(TelemetrySnapshot.From(frame));
+            Assert.Null(planner.Telemetry.Name);
+            Assert.Null(planner.Telemetry.Balance);
+            Assert.Empty(planner.Choices);
+            Assert.Equal(650, planner.Budget);
+        }
+        frame.Game.State = GameState.InGame;
+        frame.Actor = null;
+        Assert.Null(TelemetrySnapshot.From(frame).Balance);
+    }
+
+    [Fact]
+    public void ManualOriginAndBudgetSurviveLiveUpdatesAndDisconnect()
+    {
+        var settings = new Settings { FilterMode = "advanced", Origin = 1, Budget = 600 };
+        var planner = new Planner(settings);
+        planner.SetMarket(TradingTests.Example());
+        var state = new TelemetrySnapshot("Elsewhere", Balance: 205);
+        planner.Detect(state);
+        Assert.Equal(6, planner.Active?.Quantity);
+        settings.UseLiveBalance = true;
+        planner.Calculate(true);
+        Assert.Equal(2, planner.Active?.Quantity);
+        planner.Detect(state with { Balance = 410 });
+        Assert.Equal(4, planner.Active?.Quantity);
+        planner.Detect(new(Status: "Disconnected"));
+        Assert.Equal(6, planner.Active?.Quantity);
+        Assert.Equal(600, settings.Budget);
+        Assert.Equal(1, planner.Origin?.Id);
+    }
+
+    [Fact]
+    public void FlightDataIsOptionalAndClearsWhenLeavingTheShip()
+    {
+        var frame = InGame();
+        frame.Vehicle = new()
+        {
+            State = new()
+            {
+                ClassName = "Test ship",
+                Flight = new() { Instruments = new() { HydrogenFuel = 0.75f, QuantumFuel = 0 } },
+                QuantumTravel = new() { Destination = new() { DisplayName = "Orison" }, EtaSeconds = 13.2f }
+            }
+        };
+        var snapshot = TelemetrySnapshot.From(frame);
+        Assert.Contains("Test ship", snapshot.Overlay);
+        Assert.Contains("75", snapshot.Overlay);
+        Assert.Contains("QT 0", snapshot.Overlay);
+        Assert.Equal("→ Orison  ·  ETA 14s", snapshot.Travel);
+        frame.Vehicle = null;
+        Assert.Equal("Area18", TelemetrySnapshot.From(frame).Overlay);
+    }
+
+    [Fact]
+    public async Task DisabledAndMissingProfilesReportSetupStatus()
+    {
+        var disabled = new TelemetryMonitor("", "");
+        await disabled.Run(CancellationToken.None);
+        Assert.Contains("Set up", disabled.Latest.Label);
+        using var cancel = new CancellationTokenSource();
+        var missing = new TelemetryMonitor(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()), "");
+        var task = missing.Run(cancel.Token);
+        Assert.Contains("Cannot read", missing.Latest.Label);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+    }
+
+    private sealed class FakeClient : GameTelemetryService.GameTelemetryServiceClient, IAsyncStreamReader<TelemetryStreamResponse>
+    {
+        public readonly List<string?> Headers = [];
+        public StatusCode Result = StatusCode.Unauthenticated;
+        public TelemetryStreamResponse Current => InGame();
+        public Action? OnFrame;
+        private bool sent;
+
+        public override AsyncServerStreamingCall<TelemetryStreamResponse> TelemetryStream(
+            TelemetryStreamRequest request, CallOptions options)
+        {
+            Headers.Add(options.Headers?.GetValue("authorization"));
+            sent = false;
+            return new(this, Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => new(), () => { });
+        }
+
+        public Task<bool> MoveNext(CancellationToken cancellationToken)
+        {
+            if (sent) OnFrame?.Invoke();
+            if (sent || Result == StatusCode.Unauthenticated) throw new RpcException(new Status(Result, "Test"));
+            sent = true;
+            return Task.FromResult(true);
+        }
+    }
+
+    [Fact]
+    public async Task RejectedKeyWaitsForProfileRotationAndDroppedStreamsClearTheSnapshot()
+    {
+        var path = Path.GetTempFileName();
+        void Profile(string key) => File.WriteAllText(path,
+            $"""<Attributes><Attr name="GameTelemetryPassphrase" value="{key}" /></Attributes>""");
+        try
+        {
+            Profile("old");
+            var token = TestContext.Current.CancellationToken;
+            var client = new FakeClient();
+            var monitor = new TelemetryMonitor(path, "");
+            Assert.True(await monitor.ConnectOnce(client, token));
+            Assert.Contains("rejected", monitor.Latest.Label);
+            Assert.True(await monitor.ConnectOnce(client, token));
+            Assert.Equal(["Bearer old"], client.Headers);
+
+            Profile("new");
+            client.Result = StatusCode.Unavailable;
+            int frames = 0;
+            client.OnFrame = () =>
+            {
+                Assert.Equal("Area18", monitor.Latest.Name);
+                frames++;
+            };
+            Assert.True(await monitor.ConnectOnce(client, token));
+            Assert.Null(monitor.Latest.Name);
+            Assert.Null(monitor.Latest.Balance);
+            Assert.True(await monitor.ConnectOnce(client, token));
+            Assert.Equal(2, frames);
+            Assert.Equal(["Bearer old", "Bearer new", "Bearer new"], client.Headers);
+
+            client.Result = StatusCode.Unauthenticated;
+            var manual = new TelemetryMonitor(path, "override");
+            Assert.False(await manual.ConnectOnce(client, token));
+            Assert.Equal("Bearer override", client.Headers[^1]);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task LiveProfileSmokeTest()
+    {
+        if (Environment.GetEnvironmentVariable("SC_TELEMETRY_SMOKE") != "1") Assert.Skip("Requires a running game.");
+        var (settings, market, _) = Storage.Default.Load();
+        var monitor = new TelemetryMonitor(settings.TelemetryProfile, "");
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var task = monitor.Run(cancel.Token);
+        try
+        {
+            for (int i = 0; i < 80 && monitor.Latest.Balance == null && !task.IsCompleted; i++)
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+            if (task.IsFaulted) await task;
+            var live = monitor.Latest;
+            Assert.True(live.Balance.HasValue, live.Status);
+            var planner = new Planner(new() { UseLiveBalance = true });
+            planner.SetMarket(market);
+            planner.Detect(live);
+            Assert.Equal(live.Balance.Value, planner.Budget);
+            TestContext.Current.SendDiagnosticMessage($"Live location: {live.Name}, matching terminals: {planner.Choices.Length}");
+        }
+        finally
+        {
+            cancel.Cancel();
+            try { await task; }
+            catch (OperationCanceledException) { }
+        }
+    }
+}

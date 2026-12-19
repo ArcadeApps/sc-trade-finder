@@ -10,7 +10,7 @@ internal sealed class OverlayWindow : Window
     internal static readonly Dictionary<string, string> Labels = new()
     {
         ["route"] = "Selected trade route",
-        ["location"] = "Last detected location",
+        ["location"] = "Location & flight",
         ["cargo"] = "Cargo & budget",
         ["market"] = "Market status"
     };
@@ -161,12 +161,12 @@ internal sealed class OverlayWindow : Window
     public void Update(Planner planner)
     {
         var s = planner.Settings;
-        var location = planner.Location;
+        var telemetry = planner.Telemetry;
         values["route"].Text = planner.Active is { } route
             ? $"{route.Commodity}  ·  {route.Volume}\n{route.Origin.Name} → {route.Destination.Name}\n{route.Earnings} aUEC"
             : "Select a trade terminal to find a route.";
-        values["location"].Text = location.Status ?? location.Detail;
-        values["cargo"].Text = $"{s.Cargo:N0} SCU available\n{s.Budget:N0} aUEC budget";
+        values["location"].Text = telemetry.Overlay;
+        values["cargo"].Text = $"{s.Cargo:N0} SCU available\n{planner.Budget:N0} aUEC {(planner.LiveBudget ? "live balance" : "budget")}";
         values["market"].Text = planner.Market is { } market
             ? $"UEX synced  ·  {Routes.Age(market.FetchedAt)}\nVerify community prices in game."
             : "Waiting for UEX prices";

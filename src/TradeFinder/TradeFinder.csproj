@@ -16,7 +16,11 @@
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <PackageReference Include="LevelDB.Net.Platform" Version="1.1.7" />
     <AvaloniaResource Include="../../assets/tray-icon.png" Link="Assets/icon.png" />
-    <EmbeddedResource Include="GameLog/location-names.json" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.80.0" />
+    <PackageReference Include="Google.Protobuf" Version="3.34.1" />
+    <PackageReference Include="Grpc.Tools" Version="2.80.0" PrivateAssets="all" />
+    <Protobuf Include="Telemetry/telemetry.proto" GrpcServices="Client" Access="Internal" />
+    <EmbeddedResource Include="Telemetry/location-names.json" />
     <InternalsVisibleTo Include="TradeFinder.Tests" />
   </ItemGroup>
 </Project>

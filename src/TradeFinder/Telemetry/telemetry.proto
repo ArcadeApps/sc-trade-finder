@@ -1,0 +1,52 @@
+// Wire-compatible read-only subset of the Star Citizen 5.0.0 SDK (5.0.4).
+// https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/api/
+// Keep the service name, field numbers and wire types in sync with CIG.
+syntax = "proto3";
+package sc.game.telemetry.v1;
+option csharp_namespace = "TradeFinder.Telemetry";
+
+service GameTelemetryService {
+  rpc TelemetryStream(TelemetryStreamRequest) returns (stream TelemetryStreamResponse);
+}
+
+message TelemetryStreamRequest {}
+message TelemetryStreamResponse {
+  VehicleFrame vehicle = 3;
+  ActorFrame actor = 6;
+  GameFrame game = 9;
+}
+
+enum GameState {
+  GAME_STATE_UNSPECIFIED = 0;
+  GAME_STATE_FRONT_END = 1;
+  GAME_STATE_LOADING = 2;
+  GAME_STATE_IN_GAME = 3;
+}
+message GameFrame { GameState state = 1; }
+message ActorFrame { ActorState state = 2; }
+message ActorState {
+  int64 uec_balance = 4;
+  ActorLocation location = 6;
+}
+message ActorLocation { repeated LocationName hierarchy = 1; }
+message LocationName {
+  string id = 1;
+  string display_name = 2;
+}
+
+message VehicleFrame { VehicleState state = 2; }
+message VehicleState {
+  string name = 1;
+  string class_name = 2;
+  VehicleFlight flight = 8;
+  VehicleQuantumTravel quantum_travel = 13;
+}
+message VehicleFlight { VehicleFlightInstruments instruments = 3; }
+message VehicleFlightInstruments {
+  float hydrogen_fuel = 2;
+  optional float quantum_fuel = 3;
+}
+message VehicleQuantumTravel {
+  LocationName destination = 4;
+  optional float eta_seconds = 5;
+}

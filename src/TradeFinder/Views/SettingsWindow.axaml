@@ -3,21 +3,26 @@
              Title="Settings" Width="780" Height="750" MinWidth="600" MinHeight="480" WindowStartupLocation="CenterOwner">
   <Grid RowDefinitions="*,Auto" Margin="22" RowSpacing="16">
     <TabControl>
-      <TabItem Header="Game log">
+      <TabItem Header="Telemetry">
         <ScrollViewer>
           <StackPanel Spacing="16" Margin="0,18,0,0">
-            <TextBlock Classes="heading" Text="Automatic location" />
-            <TextBlock Classes="detail" Text="Follow inventory events in Star Citizen's Game.log while the game is running. The last detected location can lag behind travel." />
+            <TextBlock Classes="heading" Text="Star Citizen telemetry" />
+            <TextBlock Classes="detail" Text="In Star Citizen, open Options → Comms, FOIP, VR &amp; Head Tracking. Set Game Telemetry to Yes and keep Local Services Access on Local Only. Actions and debug info can stay off." />
             <shad:Card>
               <StackPanel Spacing="12">
-                <TextBlock Classes="label" Text="GAME.LOG PATH" />
+                <TextBlock Classes="label" Text="GAME PROFILE  ·  ATTRIBUTES.XML" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                  <TextBox x:Name="PathField" PlaceholderText="/path/to/StarCitizen/LIVE/Game.log" />
+                  <TextBox x:Name="PathField" PlaceholderText="/path/to/StarCitizen/LIVE/user/client/0/Profiles/default/attributes.xml" />
                   <Button Grid.Column="1" Content="Browse…" Classes="Outline" Click="Browse" />
                 </Grid>
-                <TextBlock Classes="detail" Text="Use the absolute Linux path, including for Proton. Clear it to disable monitoring. Logs stay on this device." />
+                <TextBlock Classes="detail" Text="Select your profile to read the telemetry passphrase on connection. Only the file path is saved." />
+                <TextBlock Classes="label" Text="PASSPHRASE  ·  THIS SESSION ONLY" />
+                <TextBox x:Name="Passphrase" PasswordChar="●" PlaceholderText="Leave blank to use the game profile" />
+                <TextBlock Classes="detail" Text="A typed passphrase overrides the profile until you quit. Clear both fields to disconnect. Trade Finder only reads telemetry on 127.0.0.1:2942." />
               </StackPanel>
             </shad:Card>
+            <CheckBox x:Name="LiveBalance" Content="Use my live balance as the trade budget" />
+            <TextBlock Classes="detail" Text="While connected, use your full aUEC balance for route estimates. Your manual budget returns when the balance is unavailable. Enter cargo capacity manually." />
           </StackPanel>
         </ScrollViewer>
       </TabItem>

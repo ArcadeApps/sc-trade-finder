@@ -12,7 +12,7 @@ Install the .NET 10 SDK and run outside Proton. The default backend needs X11 or
 dotnet run --project src/TradeFinder -- --show
 ```
 
-Omit `--show` for normal tray startup. The overlay starts enabled by default. Click the tray icon to show or hide the planner. Closing it keeps market updates, log monitoring and the overlay running. Use **Quit SC Trade Finder** in the tray menu to exit. If there is no system tray host, the planner opens directly and closing it exits.
+Omit `--show` for normal tray startup. The overlay starts enabled by default. Click the tray icon to show or hide the planner. Closing it keeps market updates, telemetry and the overlay running. Use **Quit SC Trade Finder** in the tray menu to exit. If there is no system tray host, the planner opens directly and closing it exits.
 
 ### Experimental native Wayland
 
@@ -44,8 +44,8 @@ The new app stores preferences and corrections in `companion.json` and the last 
 
 ## Find a trade
 
-- **Simple** follows the latest recognized Game.log location and compares all matching buy terminals in the same system. Choose **Select manually** to start without a log.
-- **Advanced** lets you select a star system, orbit and buy terminal. Lagrange points are grouped with their parent planet. You can also follow Game.log, choose between matching terminals, set a minimum ROI and allow other systems. Manual selections are remembered separately.
+- **Simple** follows your live Star Citizen location and compares all matching buy terminals in the same system. Choose **Select manually** to start without telemetry.
+- **Advanced** lets you select a star system, orbit and buy terminal. Lagrange points are grouped with their parent planet. You can also follow telemetry, choose between matching terminals, set a minimum ROI and allow other systems. Manual selections are remembered separately.
 - Enter cargo capacity in SCU and a purchase budget in aUEC. Select any of the top 30 routes to inspect its costs, revenue, profit, ROI and report ages. The overlay follows the selection. **Compact** toggles the smaller layout.
 - **Settings → Appearance** controls text sizes for the planner, headings, supporting details and featured profit.
 
@@ -67,11 +67,19 @@ Tesseract runs locally on PNG, JPEG, BMP or WebP images up to 20 MB. The compani
 
 A correction replaces an earlier local report for the same terminal, commodity and direction. It changes the price only while newer than the UEX report. A newly added terminal/commodity pair has unknown stock and demand. **Price overrides** lists saved reports and lets you remove them. Reports stay on this device.
 
-## Game log and overlay
+## Star Citizen telemetry
 
-In **Settings → Game log**, select Star Citizen's `Game.log` or enter its absolute Linux path, including any Proton prefix. Save an empty path to disable monitoring. The app checks for StarCitizen.exe under Wine/Proton every second. It reads the current log when the game starts, then follows appended lines, tolerating partial writes, missing files, replacement and truncation. It clears the location on game exit or a new session. Disconnects retain the last location and mark the player offline.
+1. In Star Citizen 5.0, open **Options → Comms, FOIP, VR & Head Tracking**. Set **Game Telemetry** to **Yes** and **Local Services Access** to **Local Only**. Actions and debug information can stay off.
+2. In Trade Finder, open **Settings → Telemetry**. If you previously selected `Game.log`, the app derives the default profile path from its installation directory. Otherwise select `StarCitizen/LIVE/user/client/0/Profiles/default/attributes.xml` inside your Proton prefix. You can also enter the in-game passphrase for this session. It overrides the profile until you quit.
+3. Save settings. The status bar shows your location and balance. Hover for the location hierarchy, record ID and flight details. The **Location & flight** overlay shows the ship, fuel levels, quantum destination and ETA when the game supplies them.
 
-This experimental location follows inventory events and may lag behind travel. Unknown identifiers leave the last recognized location and timestamp unchanged. Hover the status for the raw identifiers. The bundled mapping uses the [English localization snapshot](https://github.com/Dymerz/StarCitizen-Localization/blob/main/data/Localization/english/global.ini). Logs are read locally and never copied to application storage.
+Enable **Use my live balance as the trade budget** to calculate routes using your full balance, including zero. The manual budget stays saved and returns when the balance is unavailable. Cargo capacity, stock and commodity prices aren't part of the stream.
+
+The app reads the [Game Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/) over local gRPC at `127.0.0.1:2942`. It sends no game actions. Only the profile path and budget preference are saved. The passphrase and live data stay in memory. Clear both connection fields to disconnect.
+
+The planner uses the most specific visible location, with [English location names](https://github.com/Dymerz/StarCitizen-Localization/blob/main/data/Localization/english/global.ini) for known record IDs and the game's display name for others. A missing location, loading screen or disconnect clears automatic matches. You can still plan manually. The app retries dropped connections and rereads the profile on reconnect. If a passphrase is rejected, update the session override or wait for the game to save a new profile passphrase.
+
+## Overlay
 
 **Settings → Overlay** lets you select a monitor, change opacity and input behavior, and place the trade, location, cargo and market widgets. Click a widget in the preview or choose it from the list. Pick one of nine anchors and set pixel margins. Centered axes allow signed offsets. A disconnected screen falls back to the primary display.
 
@@ -90,8 +98,10 @@ dotnet build
 dotnet test
 ```
 
-The tests cover route calculations, filters, migration, log monitoring, overlay placement, screenshot parsing and headless ShadUI controls. The HUR-L2 fixture checks five unit prices and two out-of-stock exclusions. For a real OCR check, set `SC_OCR_SAMPLE` to the absolute path of a high-contrast image containing `GOLD PRICE 1200 aUEC` and run `dotnet test`.
+The tests cover route calculations, filters, migration, telemetry, overlay placement, screenshot parsing and headless ShadUI controls. The HUR-L2 fixture checks five unit prices and two out-of-stock exclusions. For a real OCR check, set `SC_OCR_SAMPLE` to the absolute path of a high-contrast image containing `GOLD PRICE 1200 aUEC` and run `dotnet test`.
 
-The desktop project is in `src/TradeFinder`. Views contain the Avalonia markup and event handlers. Trading, GameLog, Overlay and Import contain the feature logic. Storage handles local persistence and the one-time Electron import.
+To test against a live character, configure a profile, enter the game and run `SC_TELEMETRY_SMOKE=1 dotnet test`. This optional test reads the configured profile and requires a live actor balance. The client is generated at build time from the read-only subset in `src/TradeFinder/Telemetry/telemetry.proto`. Check field numbers and wire types against the [SDK reference](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/api/) when updating for a new patch.
+
+The desktop project is in `src/TradeFinder`. Views contain the Avalonia markup and event handlers. Trading, Telemetry, Overlay and Import contain the feature logic. Storage handles local persistence and the one-time Electron import.
 
 Not affiliated with Cloud Imperium Games or UEX.
