@@ -248,6 +248,32 @@ public class DesktopTests : IDisposable
         Assert.Equal(7, cache.RootElement.GetProperty("prices")[0].GetProperty("id_terminal").GetInt32());
     }
 
+    [AvaloniaFact]
+    public void OverlayRequiresBothVisibilityAndAnEnabledWidget()
+    {
+        var settings = new OverlaySettings { Enabled = false };
+        var overlay = new OverlayWindow(settings, _ => { });
+        Assert.False(overlay.ShouldShow);
+
+        settings.Enabled = true;
+        overlay.Apply(settings);
+        Assert.True(overlay.ShouldShow);
+        overlay.Toggle();
+        Assert.False(overlay.ShouldShow);
+        overlay.Toggle();
+        Assert.True(overlay.ShouldShow);
+
+        var empty = settings.Normalize();
+        foreach (var (key, widget) in empty.Widgets)
+            empty.Widgets[key] = widget with { Enabled = false };
+        overlay.Apply(empty);
+        Assert.False(overlay.ShouldShow);
+        overlay.Apply(settings);
+        Assert.True(overlay.ShouldShow);
+        overlay.Apply(settings with { Enabled = false });
+        Assert.False(overlay.ShouldShow);
+    }
+
     [Fact]
     public void WidgetAnchorsUseSignedCenterOffsetsAndClampToDisplay()
     {

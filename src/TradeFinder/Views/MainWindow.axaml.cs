@@ -124,7 +124,7 @@ public partial class MainWindow : ShadUI.Window
 
     internal void Start()
     {
-        Overlay.Start(settings.ExperimentalWayland);
+        Overlay.Start(this, settings.ExperimentalWayland);
         poll.Start();
         refreshTimer.Start();
         Connect();

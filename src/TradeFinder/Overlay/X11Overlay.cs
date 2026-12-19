@@ -10,25 +10,31 @@ internal sealed class X11Overlay : IDisposable
 {
     private readonly nint display;
     private readonly nint connection;
-    private readonly uint window;
+    private uint window;
     private readonly Dictionary<byte, Action> shortcuts = [];
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
 
-    public X11Overlay(nint handle, Action toggle, Action toggleInput)
+    public X11Overlay(Action toggle, Action toggleInput)
     {
-        window = (uint)handle;
         display = XOpenDisplay(0);
         if (display == 0) throw new InvalidOperationException("Could not open the X11 display.");
         connection = XGetXCBConnection(display);
         var compositor = XInternAtom(display, $"_NET_WM_CM_S{XDefaultScreen(display)}", 0);
         NeedsClipping = XGetSelectionOwner(display, compositor) == 0;
         XSetEventQueueOwner(display, 1);
-        // Override-redirect keeps the non-activating overlay outside the WM's fullscreen stack.
-        xcb_change_window_attributes(connection, window, 1 << 9, [1]);
         Register(0x20, toggle);
         Register(0x78, toggleInput);
         timer.Tick += ReadKeys;
         timer.Start();
+    }
+
+    public void Attach(nint handle)
+    {
+        window = (uint)handle;
+        // Override-redirect keeps the non-activating overlay outside the WM's fullscreen stack.
+        xcb_change_window_attributes(connection, window, 1 << 9, [1]);
+        previous = null;
+        if (NeedsClipping) Clip([]);
     }
 
     private void Register(uint symbol, Action action)

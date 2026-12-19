@@ -5,7 +5,7 @@ using Avalonia.Platform;
 
 namespace TradeFinder;
 
-internal sealed class OverlayWindow : Window
+internal sealed class OverlayWindow
 {
     internal static readonly Dictionary<string, string> Labels = new()
     {
@@ -18,25 +18,21 @@ internal sealed class OverlayWindow : Window
     private readonly Canvas canvas = new() { Background = Brushes.Transparent };
     private readonly Dictionary<string, TextBlock> values = [];
     private OverlaySettings layout;
+    private Screens? screens;
+    private Window? window;
     private X11Overlay? x11;
     private WaylandOverlay? wayland;
     private readonly Action<string> notify;
     public bool NativeWayland { get; private set; }
     private bool visible = true;
     private bool clickThrough;
+    internal bool ShouldShow => visible && layout.Enabled && layout.Widgets.Values.Any(w => w.Enabled);
 
     public OverlayWindow(OverlaySettings settings, Action<string> notify)
     {
         this.notify = notify;
         layout = settings;
         clickThrough = settings.ClickThrough;
-        Title = "SC Trade Finder Overlay";
-        WindowDecorations = WindowDecorations.None;
-        CanResize = ShowInTaskbar = ShowActivated = Focusable = false;
-        Topmost = true;
-        Background = Brushes.Transparent;
-        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
-        Content = canvas;
         foreach (var (id, label) in Labels)
         {
             var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, FontSize = 14 };
@@ -67,24 +63,23 @@ internal sealed class OverlayWindow : Window
         canvas.SizeChanged += (_, _) => ArrangeWidgets();
 
         // Always allow recovery if another program owns the shortcut.
-        DoubleTapped += (_, _) => { if (!clickThrough) ToggleInput(); };
+        canvas.DoubleTapped += (_, _) => { if (!clickThrough) ToggleInput(); };
     }
 
-    public void Start(bool experimentalWayland)
+    public void Start(Window main, bool experimentalWayland)
     {
         if (!OperatingSystem.IsLinux()) return;
         // The Wayland preference can fall back to X11 at startup. Only pass an XID to Xlib.
-        if (TryGetPlatformHandle() is { HandleDescriptor: "XID", Handle: not 0 } handle)
-            x11 = new(handle.Handle, Toggle, ToggleInput);
+        if (main.TryGetPlatformHandle() is { HandleDescriptor: "XID" })
+            x11 = new(Toggle, ToggleInput);
         else if (experimentalWayland)
             NativeWayland = true;
-        Screens.Changed += ScreensChanged;
+        screens = main.Screens;
+        screens.Changed += ScreensChanged;
         if (x11?.NeedsClipping == true)
         {
             foreach (var widget in canvas.Children.OfType<Border>()) widget.CornerRadius = new(0);
-            x11.Clip([]);
-            canvas.LayoutUpdated += (_, _) => x11?.Clip(canvas.Children
-                .Where(c => c.IsVisible).Select(c => PixelRect.FromRect(c.Bounds, RenderScaling)).ToArray());
+            canvas.LayoutUpdated += ClipWidgets;
         }
         Display();
     }
@@ -93,16 +88,22 @@ internal sealed class OverlayWindow : Window
 
     public void Stop()
     {
-        Screens.Changed -= ScreensChanged;
-        wayland?.Dispose();
-        wayland = null;
+        if (screens != null) screens.Changed -= ScreensChanged;
+        screens = null;
+        canvas.LayoutUpdated -= ClipWidgets;
+        CloseWindow();
         x11?.Dispose();
         x11 = null;
-        Close();
     }
 
     public void Toggle() { visible = !visible; Display(); }
-    public void ToggleInput() { clickThrough = !clickThrough; x11?.Input(clickThrough); }
+
+    public void ToggleInput()
+    {
+        clickThrough = !clickThrough;
+        if (window != null) x11?.Input(clickThrough);
+    }
+
     public void Apply(OverlaySettings settings)
     {
         layout = settings;
@@ -113,33 +114,72 @@ internal sealed class OverlayWindow : Window
 
     public static string ScreenId(Screen screen) => screen.DisplayName ?? screen.Bounds.ToString();
 
+    private void CloseWindow()
+    {
+        wayland?.Dispose();
+        wayland = null;
+        if (window == null) return;
+        // Keep the live widgets for the next window, but release the native surface.
+        window.Content = null;
+        window.Close();
+        window = null;
+    }
+
+    private void ClipWidgets(object? sender, EventArgs e)
+    {
+        if (window == null) return;
+        x11?.Clip(canvas.Children.Where(c => c.IsVisible)
+            .Select(c => PixelRect.FromRect(c.Bounds, window.RenderScaling)).ToArray());
+    }
+
     private void Display()
     {
-        var screen = Screens.All.FirstOrDefault(s => ScreenId(s) == layout.DisplayId) ?? Screens.Primary ?? Screens.All.FirstOrDefault();
+        if (screens == null) return;
+        var screen = screens.All.FirstOrDefault(s => ScreenId(s) == layout.DisplayId)
+            ?? screens.Primary ?? screens.All.FirstOrDefault();
+        if (screen == null || !ShouldShow)
+        {
+            CloseWindow();
+            return;
+        }
         if (NativeWayland)
         {
             wayland?.Dispose();
-            wayland = null;
-            if (screen != null && visible && layout.Enabled && layout.Widgets.Values.Any(w => w.Enabled))
-            {
-                wayland = new(notify);
-                wayland.Show(screen, canvas.Children, layout);
-            }
+            wayland = new(notify);
+            wayland.Show(screen, canvas.Children, layout);
             return;
         }
-        if (screen == null || !visible || !layout.Enabled || x11 == null)
+        if (x11 == null) return;
+        if (window == null)
         {
-            if (IsVisible) Hide();
-            return;
+            window = new Window
+            {
+                Title = "SC Trade Finder Overlay",
+                WindowDecorations = WindowDecorations.None,
+                CanResize = false,
+                ShowInTaskbar = false,
+                ShowActivated = false,
+                Focusable = false,
+                Topmost = true,
+                Background = Brushes.Transparent,
+                TransparencyLevelHint = [WindowTransparencyLevel.Transparent],
+                Content = canvas
+            };
+            if (window.TryGetPlatformHandle() is not { HandleDescriptor: "XID", Handle: not 0 } handle)
+            {
+                CloseWindow();
+                return;
+            }
+            x11.Attach(handle.Handle);
         }
         var bounds = screen.Bounds;
-        Width = bounds.Width / screen.Scaling;
-        Height = bounds.Height / screen.Scaling;
-        Position = bounds.Position;
+        window.Width = bounds.Width / screen.Scaling;
+        window.Height = bounds.Height / screen.Scaling;
+        window.Position = bounds.Position;
         ArrangeWidgets();
         x11.Input(clickThrough);
-        if (!IsVisible) Show();
-        Position = bounds.Position;
+        if (!window.IsVisible) window.Show();
+        window.Position = bounds.Position;
         x11.Raise();
     }
 
