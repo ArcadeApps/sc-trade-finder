@@ -41,6 +41,53 @@ public class DesktopTests : IDisposable
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void AdvancedTerminalPickersUpdateTheRecommendationAndRememberThePair()
+    {
+        var storage = new Storage(temp.FullName);
+        var market = TradingTests.Example();
+        market.Prices[1] = market.Prices[1] with { PriceBuy = 80 };
+        storage.SaveMarket(market);
+        storage.Save(new() { FilterMode = "advanced", Origin = 1 });
+        var window = new MainWindow(storage);
+        window.Show();
+        var mode = window.FindControl<CheckBox>("BetweenTerminals")!;
+        var systems = window.FindControl<ComboBox>("DestinationSystems")!;
+        var orbits = window.FindControl<ComboBox>("DestinationOrbits")!;
+        var terminals = window.FindControl<ComboBox>("DestinationTerminals")!;
+        var recommendation = window.FindControl<ShadUI.Card>("Recommendation")!;
+        mode.IsChecked = true;
+        Assert.False(recommendation.IsVisible);
+        Assert.False(window.FindControl<CheckBox>("SameSystem")!.IsVisible);
+        systems.SelectedItem = "Stanton";
+        orbits.SelectedIndex = 0;
+        terminals.SelectedItem = market.Terminals[0];
+        Assert.Equal("Choose two different terminals", window.FindControl<TextBlock>("EmptyTitle")!.Text);
+        terminals.SelectedItem = market.Terminals[1];
+        Assert.True(recommendation.IsVisible);
+        Assert.Equal("Admin", window.FindControl<TextBlock>("SellAt")!.Text);
+        window.FindControl<CheckBox>("BothDirections")!.IsChecked = true;
+        Assert.Equal("Admin", window.FindControl<TextBlock>("BuyAt")!.Text);
+        Assert.Equal("TDD", window.FindControl<TextBlock>("SellAt")!.Text);
+        systems.SelectedItem = "Pyro";
+        Assert.Null(terminals.SelectedItem);
+        Assert.False(recommendation.IsVisible);
+        orbits.SelectedIndex = 0;
+        Assert.Equal("Far away", window.FindControl<TextBlock>("SellAt")!.Text);
+        window.Stop();
+        window.Close();
+
+        var reopened = new MainWindow(storage);
+        reopened.Show();
+        Assert.True(reopened.FindControl<CheckBox>("BothDirections")!.IsChecked);
+        Assert.Equal("Far away", reopened.FindControl<TextBlock>("SellAt")!.Text);
+        reopened.FindControl<CheckBox>("BetweenTerminals")!.IsChecked = false;
+        Assert.True(reopened.FindControl<CheckBox>("SameSystem")!.IsChecked);
+        Assert.Equal("Admin", reopened.FindControl<TextBlock>("SellAt")!.Text);
+        reopened.Stop();
+        reopened.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData("", "", true)]
     [InlineData("/game/attributes.xml", "", false)]

@@ -1,5 +1,9 @@
 <Solution>
+  <Folder Name="/examples/">
+    <Project Path="examples/Sample.TradePlugin/Sample.TradePlugin.csproj" />
+  </Folder>
   <Folder Name="/src/">
+    <Project Path="src/TradeFinder.Plugins/TradeFinder.Plugins.csproj" />
     <Project Path="src/TradeFinder/TradeFinder.csproj" />
   </Folder>
   <Folder Name="/tests/">

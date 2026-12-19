@@ -12,6 +12,6 @@ internal partial class AppJson : JsonSerializerContext;
 // The cache shares the UEX field names. Web defaults also accept numbers sent as strings.
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(Market))]
-[JsonSerializable(typeof(Market.Response<Terminal>), TypeInfoPropertyName = "TerminalsResponse")]
-[JsonSerializable(typeof(Market.Response<Price>), TypeInfoPropertyName = "PricesResponse")]
+[JsonSerializable(typeof(Uex.Response<Terminal>), TypeInfoPropertyName = "TerminalsResponse")]
+[JsonSerializable(typeof(Uex.Response<Price>), TypeInfoPropertyName = "PricesResponse")]
 internal partial class MarketJson : JsonSerializerContext;

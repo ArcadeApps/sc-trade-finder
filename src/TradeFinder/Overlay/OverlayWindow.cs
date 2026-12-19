@@ -158,18 +158,23 @@ internal sealed class OverlayWindow : Window
         Canvas.SetTop(control, point.Y);
     }
 
-    public void Update(Planner planner)
+    public void Update(Planner planner, string source)
     {
         var s = planner.Settings;
         var telemetry = planner.Telemetry;
-        values["route"].Text = planner.Active is { } route
-            ? $"{route.Commodity}  ·  {route.Volume}\n{route.Origin.Name} → {route.Destination.Name}\n{route.Earnings} aUEC"
-            : "Select a trade terminal to find a route.";
+        values["route"].Text = planner.Active switch
+        {
+            { } route => $"{route.Commodity}  ·  {route.Volume}\n{route.Origin.Name} → {route.Destination.Name}\n{route.Earnings} aUEC · {route.ProviderName}",
+            _ when !planner.BetweenTerminals => "Select a trade terminal to find a route.",
+            _ when planner.Origin == null || planner.Destination == null || planner.Origin.Id == planner.Destination.Id
+                => "Select two different trade terminals.",
+            _ => "No profitable trades match this route and filters."
+        };
         values["location"].Text = telemetry.Overlay;
         values["cargo"].Text = $"{s.Cargo:N0} SCU available\n{planner.Budget:N0} aUEC {(planner.LiveBudget ? "live balance" : "budget")}";
-        values["market"].Text = planner.Market is { } market
-            ? $"UEX synced  ·  {Routes.Age(market.FetchedAt)}\nVerify community prices in game."
-            : "Waiting for UEX prices";
+        values["market"].Text = planner.Book.FetchedAt is { } fetched
+            ? $"{source} synced  ·  {Routes.Age(fetched)}\nVerify community prices in game."
+            : $"Waiting for {source} prices";
         wayland?.Update();
     }
 }

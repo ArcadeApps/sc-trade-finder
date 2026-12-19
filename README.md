@@ -24,32 +24,28 @@ The native overlay requires a compositor with `zwlr_layer_shell_v1`. Without it,
 
 ## Publish for Linux x64
 
-The desktop project uses [Native AOT](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/) by default. Build on Linux x64 with the .NET 10 SDK and Clang installed.
+The app uses managed .NET 10 to load provider assemblies at runtime. Build a self-contained release on Linux x64 with the .NET 10 SDK.
 
 ```sh
-dotnet publish src/TradeFinder -c Release -r linux-x64
-cd src/TradeFinder/bin/Release/net10.0/linux-x64/publish
-./TradeFinder --show
+dotnet publish src/TradeFinder -c Release -r linux-x64 --self-contained -o bin/managed
+./bin/managed/TradeFinder --show
 ```
 
-Distribute `TradeFinder`, `libSkiaSharp.so` and `libHarfBuzzSharp.so` together. Keep `TradeFinder.dbg` separately for debugging. The target machine needs the desktop libraries listed above and optional Tesseract for OCR. It does not need .NET installed.
-
-ShadUI 0.2.4 can produce a compiler message about `OnScreenKeyboard+UIHostNoLaunch`. ShadUI only enables that COM keyboard integration on Windows. To publish a conventional self-contained build, add `-p:PublishAot=false --self-contained -o bin/managed` to the publish command.
+Distribute the entire `bin/managed` directory together. The target machine needs the desktop libraries listed above and optional Tesseract for OCR. The .NET runtime is included.
 
 ## Upgrading from Electron
 
 Close the old app before the first launch. The companion reads the original settings and imports the packaged desktop app's local storage from a temporary copy of its LevelDB database. This includes the market cache, manual origin, filters, cargo, budget, appearance and reviewed price reports. Original Electron files remain in place. If you previously selected a specific monitor, reselect it in **Settings → Overlay** because Avalonia identifies displays differently.
 
-The new app stores preferences and corrections in `companion.json` and the last successful market response in `market.json`, under `$XDG_CONFIG_HOME/sc-trade-finder` (normally `~/.config/sc-trade-finder`). It uses temporary files and atomic replacement for saves.
+The new app stores preferences and corrections in `companion.json` and the last successful market for each source in `market.json` (UEX) or `market-<source-id>.json`, under `$XDG_CONFIG_HOME/sc-trade-finder` (normally `~/.config/sc-trade-finder`). It uses temporary files and atomic replacement for saves.
 
 ## Find a trade
 
 - **Simple** follows your live Star Citizen location and compares all matching buy terminals in the same system. Choose **Select manually** to start without telemetry.
 - **Advanced** lets you select a star system, orbit and buy terminal. Lagrange points are grouped with their parent planet. You can also follow telemetry, choose between matching terminals, set a minimum ROI and allow other systems. Manual selections are remembered separately.
+- In **Advanced**, enable **Between two terminals** and choose where to buy and sell. The two terminals can be in different systems. Enable **Compare both directions** to rank trades from A to B and B to A together by total profit. Turn off **Between two terminals** to search all destinations again with your previous **Same system only** setting.
 - Enter cargo capacity in SCU and a purchase budget in aUEC. Select any of the top 30 routes to inspect its costs, revenue, profit, ROI and report ages. The overlay follows the selection. **Compact** toggles the smaller layout.
 - **Settings → Appearance** controls text sizes for the planner, headings, supporting details and featured profit.
-
-Baseline prices and terminal information come from the public [UEX API](https://uexcorp.space/api/documentation/) endpoints [terminals](https://uexcorp.space/api/documentation/id/get_terminals/) and [commodities_prices_all](https://uexcorp.space/api/documentation/id/get_commodities_prices_all/). No API key is required. The app refreshes on launch, every 30 minutes and when you click **Refresh**. A failed refresh keeps the last successful data available.
 
 ```text
 quantity = floor(min(cargo SCU, budget / buy price, reported supply, reported demand))
@@ -59,13 +55,59 @@ ROI = 100 × (sell price − buy price) / buy price
 
 Zero stock or demand excludes a route. Missing or negative quantities are flagged as unknown and impose no limit. The calculation excludes travel time, fuel, fees, risk, legality and container packing. Check community reports against your server before trading.
 
+## Market sources
+
+Open **Settings → Plugins**, check one or more providers, then choose **Save settings**. Each **Configure…** dialog edits a draft. Click **Done** and save the settings window to apply changes. Normal fields are saved locally. Secret fields are masked and kept in memory until you quit.
+
+Active providers refresh independently on launch, after provider changes, every 30 minutes and when you click **Refresh**. A failed provider keeps its own last successful market. Hover over the provider count to see individual sync times. The displayed sync age uses the oldest loaded market.
+
+The planner ranks complete routes from all active providers together and names the provider on each result. Both prices and availability come from the same provider. Manual pickers share a terminal when the system, orbit, moon and terminal names match exactly and unambiguously. Different names stay separate. When importing a screenshot with multiple markets loaded, select which provider to correct. Reports apply only to that provider.
+
+- **UEX** is the default and needs no API key. It uses [terminals](https://uexcorp.space/api/documentation/id/get_terminals/) and [commodities_prices_all](https://uexcorp.space/api/documentation/id/get_commodities_prices_all/).
+- **sc-trade.tools** requires an API token for [commodity transactions](https://sc-trade.tools/swagger-ui/index.html#/Commodity%20%2F%20Item/getTransactions_1). Enter it under **Settings → Plugins → sc-trade.tools → Configure…** each session. The token stays in memory. The app reads all pages, converts shop actions to player buy and sell prices per SCU and estimates demand from free inventory capacity. Transactions have no report timestamp, so prices show an unknown age and local corrections remain in effect until removed.
+
+### Write a .NET plugin
+
+Install only trusted code. On startup and when scanning, the app loads managed plugins and constructs their public provider classes with your user permissions, even if the provider is disabled. Only enabled providers are called for market data.
+
+The [sample project](examples/Sample.TradePlugin/Sample.TradePlugin.csproj) implements [IMarketPlugin](src/TradeFinder.Plugins/IMarketPlugin.cs) with a configurable star system. Publish it from the repository root.
+
+```sh
+plugins="${XDG_CONFIG_HOME:-$HOME/.config}/sc-trade-finder/plugins"
+dotnet publish examples/Sample.TradePlugin -c Release -o "$plugins/sample"
+```
+
+In **Settings → Plugins**, select **Scan for plugins**, enable **Sample market**, configure the star system if desired and save. New plugins can be added while the app runs. Restart after replacing or removing a loaded assembly.
+
+- Target .NET 10, reference the shared `TradeFinder.Plugins` project as in the sample and name the entry assembly `<name>.TradePlugin.dll`. Keep it and its private dependencies in the plugin directory or one subdirectory. The host supplies the contract assembly.
+- Export one public, concrete `IMarketPlugin` class with a public parameterless constructor. Keep construction fast. Give it a unique, stable ID of 1–55 lowercase letters, digits, underscores or hyphens starting with a letter or digit. The prefix `plugin-` is reserved for scripts. A display name is required and an HTTPS website is optional.
+- Declare text inputs in `Fields` using unique keys. Use `Secret: true` for credentials. The app builds the configuration dialog and passes only your provider's configured fields to `DownloadAsync`. Handle missing keys, honor the cancellation token and keep credentials out of errors.
+- Return a complete [Market](src/TradeFinder.Plugins/Market.cs) with stable positive IDs, player-side prices per SCU and optional supply, demand and report times in Unix seconds. The host validates the snapshot and sets its fetch time. Throw on failure to retain cached prices.
+
+### Write a script plugin
+
+Use any language that can produce an executable or a script with a shebang. To try the [fictional demo market](examples/demo.market), run these commands from the repository root.
+
+```sh
+plugins="${XDG_CONFIG_HOME:-$HOME/.config}/sc-trade-finder/plugins"
+install -Dm755 examples/demo.market "$plugins/demo.market"
+```
+
+Click **Scan for plugins** under **Settings → Plugins**, enable **demo**, save, then choose **Advanced → Stanton → ArcCorp → Demo Mine** with manual location enabled. With default cargo and budget, selling 20 SCU of Gold at Demo Port earns 1,000 aUEC.
+
+- Name your executable `<name>.market`. Use 1–48 lowercase ASCII letters, digits, underscores or hyphens, starting with a letter or digit. The name identifies the source, including its cache and reports. Keep it stable. Scanning reads script filenames without running scripts.
+- On refresh the app runs the selected executable directly with one argument, `--market-v1`, in the plugin directory. Standard input is closed. Handle your own configuration and authentication. The app passes no game data or API tokens as arguments.
+- Write a single UTF-8 JSON object to stdout and exit with code 0. Send diagnostics to stderr. The timeout is 60 seconds and the output limit is 32 MiB. A nonzero exit, invalid market or timeout leaves cached data intact.
+- Return nonempty `terminals` and `prices` arrays as in the demo. Use stable positive 32-bit integer IDs. Each terminal needs a unique `id`, `name` and `star_system_name`. Supply `orbit_name` for the manual picker. Optional `city_name`, `space_station_name`, `outpost_name` and `displayname` help telemetry match locations.
+- Supply one price row per `id_terminal` and `id_commodity` pair, with a consistent `commodity_name`. Use player-side `price_buy` and `price_sell` in aUEC per SCU. Include at least one positive price. Omit an unavailable side or set it to zero. Optional `scu_buy` and `scu_sell` are supply and demand in SCU. Optional `date_modified` is the report time in Unix seconds. Omit it for unknown age. The app records the refresh time separately.
+
 ## Review prices
 
 Open **Import screenshot** after loading a market. Choose a full terminal image (inventory left, station right), station-only crop or inventory-only crop, then the station BUY or SELL tab from your perspective. Full images split at the horizontal midpoint. Inventory rows default to selling. Changing the context or tab rebuilds rows from the scan.
 
 Tesseract runs locally on PNG, JPEG, BMP or WebP images up to 20 MB. The companion does not upload or persist screenshots. Inspect detected prices carefully. OCR can confuse prices, balances and quantities. Unavailable or ambiguous rows start unchecked. Correct the shared terminal and local observation time, edit each commodity, direction and price per SCU, or add prices manually. Check the review box to apply selected rows as one batch.
 
-A correction replaces an earlier local report for the same terminal, commodity and direction. It changes the price only while newer than the UEX report. A newly added terminal/commodity pair has unknown stock and demand. **Price overrides** lists saved reports and lets you remove them. Reports stay on this device.
+A correction replaces an earlier local report for the same terminal, commodity and direction. It changes the price only while newer than the selected source’s report. A newly added terminal/commodity pair has unknown stock and demand. **Price overrides** lists saved reports and lets you remove them. Reports stay on this device.
 
 ## Star Citizen telemetry
 
@@ -98,10 +140,10 @@ dotnet build
 dotnet test
 ```
 
-The tests cover route calculations, filters, migration, telemetry, overlay placement, screenshot parsing and headless ShadUI controls. The HUR-L2 fixture checks five unit prices and two out-of-stock exclusions. For a real OCR check, set `SC_OCR_SAMPLE` to the absolute path of a high-contrast image containing `GOLD PRICE 1200 aUEC` and run `dotnet test`.
+The tests cover runtime plugin discovery, configuration, multi-provider ranking, cache recovery, route calculations, filters, migration, telemetry, overlay placement, screenshot parsing and headless ShadUI controls. The HUR-L2 fixture checks five unit prices and two out-of-stock exclusions. For a real OCR check, set `SC_OCR_SAMPLE` to the absolute path of a high-contrast image containing `GOLD PRICE 1200 aUEC` and run `dotnet test`.
 
 To test against a live character, configure a profile, enter the game and run `SC_TELEMETRY_SMOKE=1 dotnet test`. This optional test reads the configured profile and requires a live actor balance. The client is generated at build time from the read-only subset in `src/TradeFinder/Telemetry/telemetry.proto`. Check field numbers and wire types against the [SDK reference](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/api/) when updating for a new patch.
 
-The desktop project is in `src/TradeFinder`. Views contain the Avalonia markup and event handlers. Trading, Telemetry, Overlay and Import contain the feature logic. Storage handles local persistence and the one-time Electron import.
+The desktop project is in `src/TradeFinder`. Views contain the Avalonia markup and event handlers. Sources, Trading, Telemetry, Overlay and Import contain the feature logic. Storage handles local persistence and the one-time Electron import.
 
-Not affiliated with Cloud Imperium Games or UEX.
+Not affiliated with Cloud Imperium Games, UEX or sc-trade.tools.

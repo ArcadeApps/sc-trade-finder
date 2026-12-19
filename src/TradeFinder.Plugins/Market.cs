@@ -1,7 +1,5 @@
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 
 namespace TradeFinder;
@@ -48,26 +46,31 @@ public record Market(Terminal[] Terminals, Price[] Prices, [property: JsonProper
     public Dictionary<int, string> Catalog() => Prices.DistinctBy(p => p.IdCommodity)
         .ToDictionary(p => p.IdCommodity, p => p.CommodityName);
 
-    internal record Response<T>(string Status, T[] Data);
-    private static readonly HttpClient Client = new()
+    public Market Validate()
     {
-        BaseAddress = new("https://api.uexcorp.uk/2.0/"),
-        Timeout = TimeSpan.FromSeconds(30)
-    };
+        if (Terminals is not { Length: > 0 } || Prices is not { Length: > 0 })
+            throw new InvalidDataException("Expected a non-empty list of terminals and prices.");
 
-    private static async Task<T[]> Fetch<T>(string resource, JsonTypeInfo<Response<T>> responseType, CancellationToken token)
-    {
-        var result = await Client.GetFromJsonAsync(resource, responseType, token);
-        if (result is not { Status: "ok", Data.Length: > 0 })
-            throw new InvalidDataException("UEX returned an incomplete market.");
-        return result.Data;
-    }
+        HashSet<int> ids = [];
+        foreach (var t in Terminals)
+            if (t == null || t.Id <= 0 || !ids.Add(t.Id) || string.IsNullOrWhiteSpace(t.Name) ||
+                string.IsNullOrWhiteSpace(t.StarSystemName))
+                throw new InvalidDataException("Missing terminal details or duplicate terminal ID.");
 
-    public static async Task<Market> Download(CancellationToken token)
-    {
-        var terminals = Fetch("terminals?type=commodity", MarketJson.Default.TerminalsResponse, token);
-        var prices = Fetch("commodities_prices_all", MarketJson.Default.PricesResponse, token);
-        await Task.WhenAll(terminals, prices);
-        return new(await terminals, await prices, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        // Keep division by small prices and multiplication by full cargo within decimal range.
+        static bool ValidPrice(decimal value) => value is 0 or >= 0.000000001m and <= 1_000_000_000_000;
+        Dictionary<int, string> names = [];
+        HashSet<(int, int)> pairs = [];
+        foreach (var p in Prices)
+        {
+            if (p == null || !ids.Contains(p.IdTerminal) || p.IdCommodity <= 0 ||
+                !pairs.Add((p.IdTerminal, p.IdCommodity)) || string.IsNullOrWhiteSpace(p.CommodityName) ||
+                names.TryGetValue(p.IdCommodity, out var name) && name != p.CommodityName ||
+                !ValidPrice(p.PriceBuy) || !ValidPrice(p.PriceSell) || p.PriceBuy == 0 && p.PriceSell == 0 ||
+                p.DateModified is < 0 or > 253402300799)
+                throw new InvalidDataException("Invalid price, duplicate listing or inconsistent terminal or commodity ID.");
+            names[p.IdCommodity] = p.CommodityName;
+        }
+        return this;
     }
 }

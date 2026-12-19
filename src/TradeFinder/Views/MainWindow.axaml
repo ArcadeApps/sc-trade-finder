@@ -38,6 +38,12 @@
                 </StackPanel>
               </Border>
             </Grid>
+            <WrapPanel x:Name="Options">
+              <CheckBox x:Name="Automatic" Content="Follow telemetry" Margin="0,0,24,0" />
+              <CheckBox x:Name="BetweenTerminals" Content="Between two terminals" Margin="0,0,24,0" />
+              <CheckBox x:Name="BothDirections" Content="Compare both directions" />
+              <CheckBox x:Name="SameSystem" Content="Same system only" />
+            </WrapPanel>
             <Grid x:Name="LocationRow" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12">
               <StackPanel Spacing="7">
                 <TextBlock Classes="label" Text="STAR SYSTEM" />
@@ -48,8 +54,22 @@
                 <ComboBox x:Name="Orbits" PlaceholderText="Select orbit" />
               </StackPanel>
               <StackPanel Grid.Column="2" Spacing="7">
-                <TextBlock Classes="label" Text="BUY TERMINAL" />
+                <TextBlock x:Name="OriginLabel" Classes="label" Text="BUY TERMINAL" />
                 <ComboBox x:Name="Terminals" PlaceholderText="Select terminal" />
+              </StackPanel>
+            </Grid>
+            <Grid x:Name="DestinationRow" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12">
+              <StackPanel Spacing="7">
+                <TextBlock Classes="label" Text="STAR SYSTEM" />
+                <ComboBox x:Name="DestinationSystems" PlaceholderText="Select system" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="7">
+                <TextBlock Classes="label" Text="ORBIT" />
+                <ComboBox x:Name="DestinationOrbits" PlaceholderText="Select orbit" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="7">
+                <TextBlock x:Name="DestinationLabel" Classes="label" Text="SELL TERMINAL" />
+                <ComboBox x:Name="DestinationTerminals" PlaceholderText="Select terminal" />
               </StackPanel>
             </Grid>
             <Grid x:Name="Values" ColumnDefinitions="*,1.2*,1.2*" ColumnSpacing="14">
@@ -70,10 +90,6 @@
                 <NumericUpDown x:Name="Roi" Minimum="0" Maximum="1000000" Increment="0.1" FormatString="0.##" />
               </StackPanel>
             </Grid>
-            <WrapPanel x:Name="Options">
-              <CheckBox x:Name="Automatic" Content="Follow telemetry" Margin="0,0,24,0" />
-              <CheckBox x:Name="SameSystem" Content="Same system only" />
-            </WrapPanel>
           </StackPanel>
         </shad:Card>
         <shad:Card x:Name="EmptyCard" Padding="28" Background="#191625" BorderBrush="#39304F">
@@ -129,7 +145,7 @@
         <shad:Card Padding="0" x:Name="Table">
           <StackPanel>
             <Grid ColumnDefinitions="2.2*,1.2*,0.8*,1*" Margin="16,14">
-              <TextBlock Classes="label" Text="COMMODITY / DESTINATION" TextWrapping="Wrap" />
+              <TextBlock Classes="label" Text="COMMODITY / ROUTE" TextWrapping="Wrap" />
               <TextBlock Grid.Column="1" Classes="label" Text="BUY / SELL" TextWrapping="Wrap" />
               <TextBlock Grid.Column="2" Classes="label" Text="CARGO" TextWrapping="Wrap" />
               <TextBlock Grid.Column="3" Classes="label" HorizontalAlignment="Right" Text="PROFIT ↓" TextWrapping="Wrap" />
@@ -155,7 +171,7 @@
             </ListBox>
           </StackPanel>
         </shad:Card>
-        <TextBlock Classes="detail" Text="UEX community prices and your local reports. Verify stock and prices in game before trading." />
+        <TextBlock Classes="detail" Text="Estimates include local price reports. Verify stock and prices in game before trading." />
       </StackPanel>
     </ScrollViewer>
     <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="#30303D" Padding="18,10" Background="#14141D">
@@ -166,7 +182,7 @@
             <TextBlock x:Name="TelemetryStatus" Classes="detail" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Button>
-        <Button Grid.Column="1" Classes="Ghost small" Content="UEX ↗" Click="OpenUex" />
+        <Button Grid.Column="1" Classes="Ghost small" x:Name="SourceLink" Click="OpenSource" MaxWidth="190" />
         <TextBlock Grid.Column="2" x:Name="Sync" Classes="detail" VerticalAlignment="Center" />
         <Button Grid.Column="3" Classes="Outline small" x:Name="Refresh" Content="Refresh" />
       </Grid>

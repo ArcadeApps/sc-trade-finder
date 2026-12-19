@@ -16,7 +16,14 @@ public partial class MainWindow : ShadUI.Window
     private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromMinutes(30) };
     private TelemetryMonitor? monitor;
     private CancellationTokenSource? connection;
-    private bool updating, loading, compact;
+    private readonly PluginCatalog plugins;
+    private readonly Dictionary<string, Market> markets = [];
+    private MarketSource? Provider(string id) => plugins.Sources.Find(s => s.Id == id);
+    private string ProviderName(string id) => Provider(id)?.Name ?? id;
+    private string SourceLabel => settings.AdditionalSources.Length == 0 ? ProviderName(settings.SourceId)
+        : $"{settings.ActiveIds.Length} providers";
+    private CancellationTokenSource? refresh;
+    private bool updating, compact;
     private long ageMinute;
     internal OverlayWindow Overlay { get; }
 
@@ -28,17 +35,22 @@ public partial class MainWindow : ShadUI.Window
     {
         this.storage = storage;
         (settings, var cache, var warning) = state;
+        plugins = new(storage);
+        plugins.Scan();
         planner = new(settings);
-        planner.SetMarket(cache);
+        if (cache != null) markets[settings.SourceId] = cache;
         ApplyFonts();
         InitializeComponent();
         Overlay = new(settings.Overlay, Notify);
         if (warning != null) Notify(warning);
+        LoadMarkets();
         Cargo.Value = settings.Cargo;
         Budget.Value = settings.Budget;
         Roi.Value = settings.MinRoi;
         Automatic.IsChecked = settings.LocationMode == "auto";
         SameSystem.IsChecked = settings.SameSystem;
+        BetweenTerminals.IsChecked = settings.BetweenTerminals;
+        BothDirections.IsChecked = settings.BothDirections;
         Simple.Click += (_, _) => Change(() => { settings.FilterMode = "simple"; planner.Calculate(); });
         Advanced.Click += (_, _) => Change(() => { settings.FilterMode = "advanced"; planner.Calculate(); });
         Manual.Click += (_, _) => Change(() =>
@@ -58,18 +70,19 @@ public partial class MainWindow : ShadUI.Window
             settings.SameSystem = SameSystem.IsChecked == true;
             planner.Calculate();
         });
-        Systems.SelectionChanged += (_, _) =>
+        BetweenTerminals.IsCheckedChanged += (_, _) => Change(() =>
         {
-            if (Systems.SelectedItem is string system) Change(() => planner.SelectSystem(system));
-        };
-        Orbits.SelectionChanged += (_, _) =>
+            settings.BetweenTerminals = BetweenTerminals.IsChecked == true;
+            planner.Calculate();
+        });
+        BothDirections.IsCheckedChanged += (_, _) => Change(() =>
         {
-            if (Orbits.SelectedItem is Orbit orbit) Change(() => planner.SelectOrbit(orbit.Key));
-        };
-        Terminals.SelectionChanged += (_, _) =>
-        {
-            if (Terminals.SelectedItem is Terminal terminal) Change(() => planner.SelectTerminal(terminal.Id));
-        };
+            settings.BothDirections = BothDirections.IsChecked == true;
+            planner.Calculate();
+        });
+        ConnectLocation(Systems, Orbits, Terminals, planner.SelectSystem, planner.SelectOrbit, planner.SelectTerminal);
+        ConnectLocation(DestinationSystems, DestinationOrbits, DestinationTerminals,
+            planner.SelectDestinationSystem, planner.SelectDestinationOrbit, planner.SelectDestination);
         foreach (var field in new[] { Cargo, Budget, Roi })
             field.ValueChanged += (_, _) => Change(() =>
             {
@@ -90,6 +103,23 @@ public partial class MainWindow : ShadUI.Window
         refreshTimer.Tick += async (_, _) => await RefreshMarket();
         poll.Tick += (_, _) => Poll();
         RenderPlanner();
+    }
+
+    private void ConnectLocation(ComboBox systems, ComboBox orbits, ComboBox terminals,
+        Action<string> selectSystem, Action<string> selectOrbit, Action<int> selectTerminal)
+    {
+        systems.SelectionChanged += (_, _) =>
+        {
+            if (systems.SelectedItem is string system) Change(() => selectSystem(system));
+        };
+        orbits.SelectionChanged += (_, _) =>
+        {
+            if (orbits.SelectedItem is Orbit orbit) Change(() => selectOrbit(orbit.Key));
+        };
+        terminals.SelectionChanged += (_, _) =>
+        {
+            if (terminals.SelectedItem is Terminal terminal) Change(() => selectTerminal(terminal.Id));
+        };
     }
 
     internal void Start()
@@ -183,7 +213,7 @@ public partial class MainWindow : ShadUI.Window
                 return;
             }
             ShowTelemetry();
-            Overlay.Update(planner);
+            Overlay.Update(planner, SourceLabel);
         }
         if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60 != ageMinute) ShowTrade();
     }
@@ -198,31 +228,69 @@ public partial class MainWindow : ShadUI.Window
         Indicator.Fill = new SolidColorBrush(Color.Parse(state.Balance == null ? "#BDA6FF" : "#64E2B1"));
     }
 
-    private async Task RefreshMarket()
+    private void LoadMarkets(bool reset = false)
     {
-        if (loading) return;
-        loading = true;
+        foreach (var id in settings.ActiveIds)
+        {
+            if (markets.ContainsKey(id)) continue;
+            try
+            {
+                if (storage.LoadMarket(id) is { } cache) markets[id] = cache;
+            }
+            catch (Exception ex) { Notify($"Could not load {ProviderName(id)} cache. {ex.Message}"); }
+        }
+        UpdateMarkets(reset);
+    }
+
+    private void UpdateMarkets(bool reset = false) => planner.SetMarkets(settings.ActiveIds
+        .Where(markets.ContainsKey).Select(id => new ProviderMarket(id, ProviderName(id), markets[id])), reset);
+
+    internal async Task RefreshMarket(bool restart = false)
+    {
+        if (refresh != null && !restart) return;
+        refresh?.Cancel();
+        using var current = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        refresh = current;
         Refresh.IsEnabled = false;
         MarketError.IsVisible = false;
+        MarketError.Text = "";
         Sync.Text = "Syncing…";
-        try
+
+        async Task RefreshOne(string id)
         {
-            var market = await Market.Download(lifetime.Token);
-            planner.SetMarket(market);
-            try { await Task.Run(() => storage.SaveMarket(market)); }
-            catch (Exception ex) { Notify($"Could not cache the market. {ex.Message}"); }
+            try
+            {
+                var source = Provider(id) ?? throw new InvalidOperationException("Plugin missing. Check Settings → Plugins.");
+                var config = settings.Configuration(source);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(current.Token);
+                timeout.CancelAfter(TimeSpan.FromMinutes(2));
+                var token = timeout.Token;
+                var market = await Task.Run(() => source.Download(config, token), token).WaitAsync(token);
+                token.ThrowIfCancellationRequested();
+                markets[id] = market;
+                UpdateMarkets();
+                RenderPlanner();
+                try { await Task.Run(() => storage.SaveMarket(market, id)); }
+                catch (Exception ex) { if (!current.IsCancellationRequested) Notify($"Could not cache {source.Name}. {ex.Message}"); }
+            }
+            catch (Exception ex)
+            {
+                if (current.IsCancellationRequested) return;
+                var error = ex is OperationCanceledException ? "Request timed out." : ex.Message;
+                MarketError.Text += (MarketError.IsVisible ? "\n" : "") + $"{ProviderName(id)} refresh failed. {error}" +
+                    (markets.ContainsKey(id) ? " Showing cached data." : "");
+                MarketError.IsVisible = true;
+            }
         }
-        catch (Exception ex)
-        {
-            MarketError.IsVisible = true;
-            MarketError.Text = $"UEX refresh failed. {ex.Message} " +
-                (planner.Market == null ? "Check your connection and retry." : "Showing cached data.");
-        }
+        try { await Task.WhenAll(settings.ActiveIds.Select(RefreshOne)); }
         finally
         {
-            loading = false;
-            Refresh.IsEnabled = true;
-            if (!lifetime.IsCancellationRequested) RenderPlanner();
+            if (refresh == current)
+            {
+                refresh = null;
+                Refresh.IsEnabled = true;
+                if (!lifetime.IsCancellationRequested) RenderPlanner();
+            }
         }
     }
 
@@ -232,6 +300,11 @@ public partial class MainWindow : ShadUI.Window
         try
         {
             LayoutSummary();
+            var single = settings.AdditionalSources.Length == 0;
+            SourceLink.Content = SourceLabel + (single && Provider(settings.SourceId)?.Website != null ? " ↗" : "");
+            SourceLink.IsEnabled = !single || Provider(settings.SourceId)?.Website != null;
+            ToolTip.SetTip(SourceLink, string.Join("\n", settings.ActiveIds.Select(id =>
+                $"{ProviderName(id)} · {(markets.TryGetValue(id, out var data) ? Routes.Age(data.FetchedAt) : "Offline")}")));
             var simple = planner.Simple;
             var auto = planner.Automatic;
             Simple.Classes.Set("Primary", simple);
@@ -246,21 +319,19 @@ public partial class MainWindow : ShadUI.Window
             BudgetLabel.Text = planner.LiveBudget ? "LIVE BALANCE  ·  aUEC" : "BUDGET  ·  aUEC";
             Budget.IsEnabled = !planner.LiveBudget;
             if (Budget.Value != planner.Budget) Budget.Value = planner.Budget;
-            Systems.ItemsSource = planner.Terminals.Select(t => t.StarSystemName).Distinct().Order().ToArray();
-            var system = auto ? planner.Origin?.StarSystemName ?? planner.Choices.FirstOrDefault()?.StarSystemName : settings.StarSystem;
-            Systems.SelectedItem = system;
-            Systems.IsEnabled = !auto;
-            var orbits = planner.Terminals.Where(t => t.StarSystemName == system)
-                .Select(t => t.GetOrbit()).DistinctBy(o => o.Key).OrderBy(o => o.Name).ToArray();
-            Orbits.ItemsSource = orbits;
-            var key = auto ? (planner.Origin ?? planner.Choices.FirstOrDefault())?.GetOrbit().Key : settings.Orbit;
-            Orbits.SelectedItem = orbits.FirstOrDefault(o => o.Key == key);
-            Orbits.IsEnabled = !auto && orbits.Length > 0;
-            Terminals.ItemsSource = planner.Choices;
-            Terminals.SelectedItem = planner.Origin;
-            Terminals.IsEnabled = planner.Choices.Length > 1;
-            Import.IsEnabled = planner.Market != null;
-            History.Content = $"Price overrides ({settings.Observations.Count})";
+            SameSystem.IsVisible = !planner.BetweenTerminals;
+            DestinationRow.IsVisible = BothDirections.IsVisible = planner.BetweenTerminals;
+            OriginLabel.Text = planner.BothDirections ? "TERMINAL A" : "BUY TERMINAL";
+            DestinationLabel.Text = planner.BothDirections ? "TERMINAL B" : "SELL TERMINAL";
+            var detected = planner.Origin ?? planner.Choices.FirstOrDefault();
+            RenderLocation(Systems, Orbits, Terminals,
+                auto ? detected?.StarSystemName : settings.StarSystem,
+                auto ? detected?.GetOrbit().Key : settings.Orbit, planner.Choices, planner.Origin, auto);
+            if (planner.BetweenTerminals)
+                RenderLocation(DestinationSystems, DestinationOrbits, DestinationTerminals,
+                    settings.DestinationSystem, settings.DestinationOrbit, planner.DestinationChoices, planner.Destination);
+            Import.IsEnabled = planner.Book.Entries.Length > 0;
+            History.Content = $"Price overrides ({settings.ActiveIds.Sum(id => settings.Reports(id).Count)})";
             Count.Text = $"Available routes   {planner.Ranked.Length:N0}";
             Table.IsVisible = planner.Ranked.Length > 0;
             RouteList.ItemsSource = planner.Ranked.Take(30).ToArray();
@@ -271,13 +342,29 @@ public partial class MainWindow : ShadUI.Window
         finally { updating = false; }
     }
 
+    private void RenderLocation(ComboBox systems, ComboBox orbits, ComboBox terminals,
+        string? system, string? orbit, Terminal[] choices, Terminal? selected, bool automatic = false)
+    {
+        systems.ItemsSource = planner.Terminals.Select(t => t.StarSystemName).Distinct().Order().ToArray();
+        systems.SelectedItem = system;
+        systems.IsEnabled = !automatic;
+        var available = planner.Terminals.Where(t => t.StarSystemName == system)
+            .Select(t => t.GetOrbit()).DistinctBy(o => o.Key).OrderBy(o => o.Name).ToArray();
+        orbits.ItemsSource = available;
+        orbits.SelectedItem = available.FirstOrDefault(o => o.Key == orbit);
+        orbits.IsEnabled = !automatic && available.Length > 0;
+        terminals.ItemsSource = choices;
+        terminals.SelectedItem = selected;
+        terminals.IsEnabled = choices.Length > 1 || (choices.Length == 1 && selected == null);
+    }
+
     private void ShowTrade()
     {
         ageMinute = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60;
         var route = planner.Active;
-        var market = planner.Market;
-        if (!loading) Sync.Text = market == null ? "Offline" : Routes.Age(market.FetchedAt);
-        Overlay.Update(planner);
+        var fetched = planner.Book.FetchedAt;
+        if (refresh == null) Sync.Text = fetched == null ? "Offline" : Routes.Age(fetched.Value);
+        Overlay.Update(planner, SourceLabel);
         Recommendation.IsVisible = route != null;
         var waitingForLocation = planner.Automatic && planner.Telemetry.Name == null;
         var telemetryConfigured = settings.TelemetryProfile.Length > 0 || settings.SessionPassphrase.Length > 0;
@@ -286,23 +373,30 @@ public partial class MainWindow : ShadUI.Window
         {
             if (!EmptyCard.IsVisible) return;
             Setup.IsVisible = Manual.IsVisible = waitingForLocation;
-            if (planner.Automatic && planner.Choices.Length == 0 && market != null && planner.Telemetry.Name is { } location)
+            if (planner.Automatic && planner.Choices.Length == 0 && fetched != null && planner.Telemetry.Name is { } location)
             {
                 Manual.IsVisible = true;
                 EmptyTitle.Text = "No matching trade terminal";
-                EmptyHint.Text = $"UEX has no available terminal matching {location}. Choose a terminal manually or wait for the next detection.";
+                EmptyHint.Text = $"No active provider has an available terminal matching {location}. Choose a terminal manually or wait for the next detection.";
                 return;
             }
             (EmptyTitle.Text, EmptyHint.Text) = waitingForLocation
                 ? ("Set your starting location", "Enable Game Telemetry in Star Citizen and connect in Settings, or choose a terminal manually.")
-                : market == null ? ("Waiting for market data", "Refresh to load prices and terminals from UEX.")
-                : planner.Origin == null ? ("Choose a buy terminal", "Select a star system, orbit and terminal to see profitable routes.")
+                : fetched == null ? ("Waiting for market data", $"Refresh to load prices and terminals from {SourceLabel}.")
+                : planner.Origin == null ? (planner.BothDirections ? "Choose terminal A" : "Choose a buy terminal",
+                    "Select a star system, orbit and terminal to see profitable routes.")
+                : planner.BetweenTerminals && planner.Destination == null ?
+                    (planner.BothDirections ? "Choose terminal B" : "Choose a sell terminal",
+                    "Choose a system, orbit and terminal in the second row to compare commodities.")
+                : planner.Origin.Id == planner.Destination?.Id ?
+                    ("Choose two different terminals", "Both selections point to the same terminal.")
+                : planner.BetweenTerminals ? ("No profitable trades", "Check your cargo, budget and minimum ROI, or choose another terminal.")
                 : ("No profitable routes", "Check your cargo space and budget, or adjust the filters to see more destinations.");
             return;
         }
         Rank.Text = route == planner.Ranked[0] ? "HIGHEST ESTIMATED PROFIT" : "SELECTED ROUTE";
         Commodity.Text = route.Commodity;
-        Source.Text = $"{route.Volume}  ·  " + (route.Local ? "Includes your price report" : "UEX market prices");
+        Source.Text = $"{route.Volume}  ·  {route.ProviderName}" + (route.Local ? "  ·  Includes your price report" : " market prices");
         BuyAt.Text = route.Origin.Name;
         SellAt.Text = route.Destination.Name;
         BuyPrice.Text = $"{route.Buy:#,0.##} aUEC / SCU";
@@ -338,6 +432,9 @@ public partial class MainWindow : ShadUI.Window
         Compact.Content = compact ? "Expand" : "Compact";
     }
 
-    private async void OpenUex(object? sender, RoutedEventArgs e) =>
-        await Launcher.LaunchUriAsync(new Uri("https://uexcorp.space"));
+    private async void OpenSource(object? sender, RoutedEventArgs e)
+    {
+        if (settings.AdditionalSources.Length > 0) OpenSettings(SourceLink, e);
+        else if (Provider(settings.SourceId)?.Website is { } website) await Launcher.LaunchUriAsync(website);
+    }
 }

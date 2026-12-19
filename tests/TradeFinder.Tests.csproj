@@ -12,6 +12,11 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.4" />
     <ProjectReference Include="../src/TradeFinder/TradeFinder.csproj" />
+    <ProjectReference Include="../examples/Sample.TradePlugin/Sample.TradePlugin.csproj" ReferenceOutputAssembly="false" />
+    <None Include="../examples/demo.market" Link="fixtures/demo.market" CopyToOutputDirectory="PreserveNewest" />
     <None Update="fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="CopySamplePlugin" AfterTargets="Build">
+    <Copy SourceFiles="../examples/Sample.TradePlugin/bin/$(Configuration)/net10.0/Sample.TradePlugin.dll" DestinationFolder="$(OutDir)fixtures" />
+  </Target>
 </Project>

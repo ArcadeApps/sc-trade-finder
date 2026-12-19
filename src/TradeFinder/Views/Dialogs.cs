@@ -9,26 +9,50 @@ public partial class MainWindow
 {
     private async void OpenSettings(object? sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsWindow(settings, Overlay.NativeWayland);
+        var dialog = new SettingsWindow(settings, Overlay.NativeWayland, storage, plugins);
+        if (sender == SourceLink) dialog.ShowPlugins();
         if (!await dialog.ShowDialog<bool>(this)) return;
         var previous = (settings.TelemetryProfile, settings.SessionPassphrase);
+        var oldSources = settings.ActiveIds;
         dialog.ApplyTo(settings);
+        var switched = !oldSources.SequenceEqual(settings.ActiveIds);
+        if (switched) LoadMarkets(reset: true);
         ApplyFonts();
         Save();
         Overlay.Apply(settings.Overlay);
         if (monitor == null || previous != (settings.TelemetryProfile, settings.SessionPassphrase)) Connect();
         planner.Calculate(true);
         RenderPlanner();
+        if (switched || dialog.ConfigurationChanged)
+            await RefreshMarket(restart: true);
     }
 
     private async void OpenImport(object? sender, RoutedEventArgs e)
     {
-        if (planner.Market == null) return;
-        var dialog = new ImportWindow(planner.Market, planner.Origin?.Id ?? 0);
+        var entries = planner.Book.Entries;
+        if (entries.Length == 0) return;
+        var entry = entries.FirstOrDefault(e => e.Provider.Id == planner.Active?.ProviderId) ?? entries[0];
+        if (entries.Length > 1)
+        {
+            var picker = new HistoryDialog { Title = "Apply reports to", Width = 380, SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var list = new StackPanel { Margin = new(20), Spacing = 10 };
+            picker.Content = list;
+            foreach (var item in entries.OrderByDescending(e => e == entry))
+            {
+                var choose = new Button { Content = item.Provider.Name, Classes = { item == entry ? "Primary" : "Outline" } };
+                choose.Click += (_, _) => picker.Close(item);
+                list.Children.Add(choose);
+            }
+            if (await picker.ShowDialog<MarketBook.Entry?>(this) is not { } selected) return;
+            entry = selected;
+        }
+        var dialog = new ImportWindow(entry.Provider.Data, entry.NativeId(planner.Origin?.Id))
+            { Title = $"Import screenshot · {entry.Provider.Name}" };
         if (await dialog.ShowDialog<List<Observation>?>(this) is not { } batch) return;
         Change(() =>
         {
-            settings.Apply(batch);
+            settings.Apply(batch, entry.Provider.Id);
             planner.Calculate();
         });
     }
@@ -46,7 +70,7 @@ public partial class MainWindow
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new ScrollViewer { Content = list }
         };
-        var names = planner.Market?.Catalog();
+        var catalogs = markets.ToDictionary(m => m.Key, m => m.Value.Catalog());
         void Populate()
         {
             list.Children.Clear();
@@ -54,18 +78,19 @@ public partial class MainWindow
             list.Children.Add(new TextBlock
             {
                 Classes = { "detail" },
-                Text = settings.Observations.Count == 0
+                Text = settings.ActiveIds.All(id => settings.Reports(id).Count == 0)
                 ? "No prices saved. Use Import screenshot to add a correction."
-                : "Only reports newer than UEX affect routes. Remove a report to use the UEX price."
+                : "Each report overrides older prices from its own provider."
             });
-            foreach (var o in settings.Observations.OrderByDescending(o => o.ObservedAt))
+            var reports = settings.ActiveIds.SelectMany(id => settings.Reports(id).Select(o => (id, o)));
+            foreach (var (id, o) in reports.OrderByDescending(r => r.o.ObservedAt))
             {
-                var terminal = planner.Market?.Terminals.FirstOrDefault(t => t.Id == o.TerminalId)?.Name ?? $"Terminal {o.TerminalId}";
-                var name = names?.GetValueOrDefault(o.CommodityId) ?? $"Commodity {o.CommodityId}";
+                var terminal = markets.GetValueOrDefault(id)?.Terminals.FirstOrDefault(t => t.Id == o.TerminalId)?.Name ?? $"Terminal {o.TerminalId}";
+                var name = catalogs.GetValueOrDefault(id)?.GetValueOrDefault(o.CommodityId) ?? $"Commodity {o.CommodityId}";
                 var remove = new Button { Classes = { "Outline" }, Content = "Remove" };
                 remove.Click += (_, _) =>
                 {
-                    Change(() => { settings.Observations.Remove(o); planner.Calculate(); });
+                    Change(() => { settings.Reports(id).Remove(o); planner.Calculate(); });
                     Populate();
                 };
                 DockPanel.SetDock(remove, Dock.Right);
@@ -78,7 +103,7 @@ public partial class MainWindow
                         remove, new StackPanel { Spacing = 6, Children =
                         {
                             new TextBlock { Text = $"{name}  ·  {o.Side.ToUpperInvariant()}   {o.Price:#,0.##} aUEC / SCU" },
-                            new TextBlock { Classes = { "detail" }, Text = $"{terminal}  ·  {DateTimeOffset.FromUnixTimeMilliseconds(o.ObservedAt).LocalDateTime:g}" }
+                            new TextBlock { Classes = { "detail" }, Text = $"{ProviderName(id)}  ·  {terminal}  ·  {DateTimeOffset.FromUnixTimeMilliseconds(o.ObservedAt).LocalDateTime:g}" }
                         }}
                     }
                     }

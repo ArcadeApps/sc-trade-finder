@@ -19,9 +19,17 @@ public partial class SettingsWindow : ShadUI.Window
     }
 
     public SettingsWindow() : this(new Settings()) { }
-    internal SettingsWindow(Settings settings, bool nativeWayland = false)
+    internal SettingsWindow(Settings settings, bool nativeWayland = false, Storage? storage = null,
+        PluginCatalog? catalog = null)
     {
         InitializeComponent();
+        storage ??= Storage.Default;
+        plugins = catalog ?? new(storage);
+        PluginPath.Text = storage.Plugins;
+        enabledIds = settings.ActiveIds.ToHashSet();
+        options = settings.PluginOptions.ToDictionary(p => p.Key, p => new Dictionary<string, string>(p.Value));
+        secrets = settings.PluginSecrets.ToDictionary(p => p.Key, p => new Dictionary<string, string>(p.Value));
+        PopulatePlugins();
         Experimental.IsVisible = OperatingSystem.IsLinux();
         Wayland.IsChecked = settings.ExperimentalWayland;
         Backend.Text = nativeWayland ? "Currently using Wayland." : "Currently using X11.";
@@ -173,6 +181,11 @@ public partial class SettingsWindow : ShadUI.Window
     private void Cancel(object? sender, RoutedEventArgs e) => Close(false);
     private void Save(object? sender, RoutedEventArgs e)
     {
+        if (enabledIds.Count == 0)
+        {
+            Error.Text = "Enable at least one market provider in Plugins.";
+            return;
+        }
         string path = PathField.Text?.Trim() ?? "";
         if (path.Length > 0 && (!Path.IsPathFullyQualified(path) || path.Contains((char)0) || path.Length > 4096 || Directory.Exists(path)))
         {
@@ -193,6 +206,9 @@ public partial class SettingsWindow : ShadUI.Window
 
     internal void ApplyTo(Settings settings)
     {
+        settings.EnableSources(enabledIds.ToArray());
+        settings.PluginOptions = options;
+        settings.PluginSecrets = secrets;
         settings.ExperimentalWayland = Wayland.IsChecked == true;
         settings.TelemetryProfile = PathField.Text?.Trim() ?? "";
         settings.SessionPassphrase = Passphrase.Text ?? "";

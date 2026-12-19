@@ -3,29 +3,53 @@ namespace TradeFinder;
 internal sealed class Planner(Settings settings)
 {
     public Settings Settings => settings;
-    public Market? Market { get; private set; }
+    public MarketBook Book { get; private set; } = new([], settings);
     public TelemetrySnapshot Telemetry { get; private set; } = new(Status: "Waiting for telemetry");
     public bool LiveBudget => settings.UseLiveBalance && Telemetry.Balance.HasValue;
     public decimal Budget => LiveBudget ? Telemetry.Balance!.Value : settings.Budget;
     public bool Simple => settings.FilterMode == "simple";
     public bool Automatic => Simple || settings.LocationMode == "auto";
+    public bool BetweenTerminals => !Simple && settings.BetweenTerminals;
+    public bool BothDirections => BetweenTerminals && settings.BothDirections;
     public Terminal[] Terminals { get; private set; } = [];
     public Terminal[] Choices { get; private set; } = [];
     public Terminal? Origin { get; private set; }
+    public Terminal[] DestinationChoices { get; private set; } = [];
+    public Terminal? Destination { get; private set; }
     public Route[] Ranked { get; private set; } = [];
     public Route? Active { get; private set; }
     private int automaticId;
-    private (int, int, int)? selectedRoute;
+    private (string, (int, int, int))? selectedRoute;
 
-    public void SetMarket(Market? market)
+    public void SetMarket(Market? market) =>
+        SetMarkets(market == null ? [] : [new(settings.SourceId, "", market)]);
+
+    public void SetMarkets(IEnumerable<ProviderMarket> markets, bool reset = false)
     {
-        Market = market;
-        Terminals = market?.AvailableTerminals() ?? [];
-        var saved = Terminals.FirstOrDefault(t => t.Id == settings.Origin);
-        if (saved != null)
+        if (reset)
         {
-            settings.StarSystem = saved.StarSystemName;
-            settings.Orbit = saved.GetOrbit().Key;
+            automaticId = 0;
+            selectedRoute = null;
+        }
+        Book = new(markets, settings);
+        Terminals = Book.Terminals;
+        settings.Origin = Book.ResolveId(settings.Origin);
+        settings.Destination = Book.ResolveId(settings.Destination);
+        automaticId = Book.ResolveId(automaticId);
+        if (selectedRoute is { } selected)
+        {
+            var (source, (from, commodity, to)) = selected;
+            selectedRoute = (source, (Book.ResolveId(from), commodity, Book.ResolveId(to)));
+        }
+        if (Terminals.FirstOrDefault(t => t.Id == settings.Origin) is { } origin)
+        {
+            settings.StarSystem = origin.StarSystemName;
+            settings.Orbit = origin.GetOrbit().Key;
+        }
+        if (Terminals.FirstOrDefault(t => t.Id == settings.Destination) is { } destination)
+        {
+            settings.DestinationSystem = destination.StarSystemName;
+            settings.DestinationOrbit = destination.GetOrbit().Key;
         }
         Calculate(true);
     }
@@ -60,28 +84,64 @@ internal sealed class Planner(Settings settings)
         Calculate();
     }
 
+    public void SelectDestinationSystem(string system)
+    {
+        settings.DestinationSystem = system;
+        SelectDestinationOrbit("");
+    }
+
+    public void SelectDestinationOrbit(string key)
+    {
+        settings.DestinationOrbit = key;
+        SelectDestination(0);
+    }
+
+    public void SelectDestination(int id)
+    {
+        settings.Destination = id;
+        Calculate();
+    }
+
     public void SelectRoute(Route route)
     {
-        selectedRoute = route.Key;
+        selectedRoute = (route.ProviderId, route.Key);
         Active = route;
         if (Simple) Origin = route.Origin;
     }
 
+    private Terminal[] InOrbit(string system, string orbit) =>
+        Terminals.Where(t => t.StarSystemName == system && t.GetOrbit().Key == orbit).ToArray();
+
+    private static Terminal? Resolve(Terminal[] choices, int id, bool automatic = false) =>
+        choices.Length == 1 && (automatic || id == 0) ? choices[0] : choices.FirstOrDefault(t => t.Id == id);
+
+    private Route[] FindRoutes()
+    {
+        if (Simple)
+            return Book.Rank(settings, Budget, Choices.Select(t => t.Id), true);
+        if (Origin == null) return [];
+        if (!BetweenTerminals)
+            return Book.Rank(settings, Budget, [Origin.Id], settings.SameSystem, settings.MinRoi);
+        if (Destination == null || Origin.Id == Destination.Id) return [];
+
+        int[] pair = [Origin.Id, Destination.Id];
+        return Book.Rank(settings, Budget, BothDirections ? pair : [Origin.Id],
+            false, settings.MinRoi, BothDirections ? pair : [Destination.Id]);
+    }
+
     public void Calculate(bool keepSelection = false)
     {
-        Choices = Automatic
-            ? Terminals.Where(t => (Telemetry.SystemName == null ||
-                t.StarSystemName.Equals(Telemetry.SystemName, StringComparison.OrdinalIgnoreCase)) &&
-                t.Matches(Telemetry.Name)).ToArray()
-            : Terminals.Where(t => t.StarSystemName == settings.StarSystem && t.GetOrbit().Key == settings.Orbit).ToArray();
-        Origin = Choices.Length == 1 ? Choices[0] :
-            Choices.FirstOrDefault(t => t.Id == (Automatic ? automaticId : settings.Origin));
-        IEnumerable<int> ids = Simple ? Choices.Select(t => t.Id) : Origin == null ? [] : [Origin.Id];
-        Ranked = Market == null ? [] : Routes.Rank(Market, settings.Observations, ids, settings.Cargo,
-            Budget, Simple || settings.SameSystem, Simple ? 0 : settings.MinRoi);
+        Choices = Automatic ? Book.Match(Telemetry) : InOrbit(settings.StarSystem, settings.Orbit);
+        Origin = Resolve(Choices, Automatic ? automaticId : settings.Origin, Automatic);
+        DestinationChoices = BetweenTerminals ? InOrbit(settings.DestinationSystem, settings.DestinationOrbit) : [];
+        Destination = Resolve(DestinationChoices, settings.Destination);
+        // Keep a single-terminal orbit pinned to that terminal across market refreshes.
+        if (!Automatic && Origin != null) settings.Origin = Origin.Id;
+        if (Destination != null) settings.Destination = Destination.Id;
+        Ranked = FindRoutes();
         // An implicit recommendation follows the top result as prices change.
         // Only a route explicitly selected in the list should stay pinned.
-        Active = keepSelection && selectedRoute != null ? Ranked.FirstOrDefault(r => r.Key == selectedRoute) : null;
+        Active = keepSelection && selectedRoute != null ? Ranked.FirstOrDefault(r => (r.ProviderId, r.Key) == selectedRoute) : null;
         if (Active == null)
         {
             selectedRoute = null;

@@ -8,6 +8,59 @@ namespace TradeFinder;
 
 public sealed class Settings
 {
+    public string SourceId { get; set; } = MarketSource.DefaultId;
+    public string[] AdditionalSources { get; set; } = [];
+    [JsonIgnore] public string[] ActiveIds => [SourceId, .. AdditionalSources];
+    public Dictionary<string, Dictionary<string, string>> PluginOptions { get; set; } = [];
+    [JsonIgnore] public Dictionary<string, Dictionary<string, string>> PluginSecrets { get; set; } = [];
+
+    internal Dictionary<string, string> Configuration(MarketSource source)
+    {
+        Dictionary<string, string> values = [];
+        foreach (var field in source.Fields)
+        {
+            var options = field.Secret ? PluginSecrets : PluginOptions;
+            if (options.GetValueOrDefault(source.Id)?.TryGetValue(field.Key, out var value) == true)
+                values[field.Key] = value;
+        }
+        return values;
+    }
+
+    internal void EnableSources(string[] ids)
+    {
+        SelectSource(ids.Contains(SourceId) ? SourceId : ids.First());
+        AdditionalSources = ids.Where(id => id != SourceId).Distinct().ToArray();
+    }
+
+    internal List<Observation> Reports(string id)
+    {
+        if (id == SourceId) return Observations;
+        if (!OtherSources.TryGetValue(id, out var saved))
+            OtherSources[id] = saved = new(0, "", "", 0, "", "", []);
+        return saved.Observations;
+    }
+
+    // The primary source keeps the original top-level fields for existing UEX installations.
+    public record Selection(int Origin, string StarSystem, string Orbit, int Destination,
+        string DestinationSystem, string DestinationOrbit, List<Observation> Observations);
+    [JsonPropertyName("inactiveSources")] public Dictionary<string, Selection> OtherSources { get; set; } = [];
+
+    internal void SelectSource(string id)
+    {
+        if (SourceId == id) return;
+        OtherSources[SourceId] = new(Origin, StarSystem, Orbit, Destination,
+            DestinationSystem, DestinationOrbit, Observations);
+        OtherSources.Remove(id, out var saved);
+        SourceId = id;
+        Origin = saved?.Origin ?? 0;
+        StarSystem = saved?.StarSystem ?? "";
+        Orbit = saved?.Orbit ?? "";
+        Destination = saved?.Destination ?? 0;
+        DestinationSystem = saved?.DestinationSystem ?? "";
+        DestinationOrbit = saved?.DestinationOrbit ?? "";
+        Observations = saved?.Observations ?? [];
+    }
+
     public bool ExperimentalWayland { get; set; }
     public string TelemetryProfile { get; set; } = "";
     [JsonIgnore] public string SessionPassphrase { get; set; } = "";
@@ -32,6 +85,11 @@ public sealed class Settings
     public int Origin { get; set; }
     public string StarSystem { get; set; } = "";
     public string Orbit { get; set; } = "";
+    public bool BetweenTerminals { get; set; }
+    public bool BothDirections { get; set; }
+    public int Destination { get; set; }
+    public string DestinationSystem { get; set; } = "";
+    public string DestinationOrbit { get; set; } = "";
     public decimal Cargo { get; set; } = 120;
     public decimal Budget { get; set; } = 1_000_000;
     public decimal MinRoi { get; set; }
@@ -41,11 +99,12 @@ public sealed class Settings
     public Dictionary<string, double> FontScales { get; set; } = new();
     public double Scale(string group) => Math.Round(Math.Clamp(FontScales.GetValueOrDefault(group, 100.5), 80, 200) * 2) / 2;
 
-    public void Apply(IReadOnlyCollection<Observation> batch)
+    public void Apply(IReadOnlyCollection<Observation> batch, string? source = null)
     {
+        var reports = Reports(source ?? SourceId);
         var keys = batch.Select(o => o.Key).ToHashSet();
-        Observations.RemoveAll(o => keys.Contains(o.Key));
-        Observations.AddRange(batch);
+        reports.RemoveAll(o => keys.Contains(o.Key));
+        reports.AddRange(batch);
     }
 }
 
@@ -55,7 +114,19 @@ internal sealed class Storage(string directory)
         Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "sc-trade-finder"));
 
     private string Preferences => Path.Combine(directory, "companion.json");
-    private string Cache => Path.Combine(directory, "market.json");
+    internal string Plugins => Path.Combine(directory, "plugins");
+    private string Cache(string id)
+    {
+        if (string.IsNullOrEmpty(id) || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '-' and not '_'))
+            throw new InvalidDataException("Invalid market source ID.");
+        return Path.Combine(directory, id == MarketSource.DefaultId ? "market.json" : $"market-{id}.json");
+    }
+
+    internal Market? LoadMarket(string id)
+    {
+        var path = Cache(id);
+        return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), MarketJson.Default.Market)?.Validate() : null;
+    }
 
     public (Settings Settings, Market? Market, string? Warning) Load()
     {
@@ -79,13 +150,17 @@ internal sealed class Storage(string directory)
                     if (market != null) SaveMarket(market);
                 }
             }
-            if (market == null && File.Exists(Cache))
-                market = JsonSerializer.Deserialize(File.ReadAllText(Cache), MarketJson.Default.Market);
+            market ??= LoadMarket(settings.SourceId);
         }
         catch (Exception ex)
         {
             warning = $"Could not load all local data. {ex.Message}";
         }
+        settings.SourceId ??= MarketSource.DefaultId;
+        settings.AdditionalSources = (settings.AdditionalSources ?? []).Where(id => !string.IsNullOrEmpty(id) &&
+            id != settings.SourceId).Distinct().ToArray();
+        settings.PluginOptions ??= [];
+        settings.OtherSources ??= [];
         settings.TelemetryProfile ??= "";
         settings.Overlay = (settings.Overlay ?? new()).Normalize();
         settings.Observations ??= [];
@@ -129,7 +204,7 @@ internal sealed class Storage(string directory)
     }
 
     public void Save(Settings settings) => Write(Preferences, JsonSerializer.Serialize(settings, AppJson.Default.Settings));
-    public void SaveMarket(Market market) => Write(Cache, JsonSerializer.Serialize(market, MarketJson.Default.Market));
+    public void SaveMarket(Market market, string id = MarketSource.DefaultId) => Write(Cache(id), JsonSerializer.Serialize(market, MarketJson.Default.Market));
 
     private void Write(string path, string data)
     {

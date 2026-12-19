@@ -91,6 +91,74 @@ public class TradingTests
     }
 
     [Fact]
+    public void TerminalPairRanksOnlySelectedTradesAndCanIncludeTheReverseDirection()
+    {
+        var market = Example();
+        market = market with { Prices = [
+            .. market.Prices,
+            new(1, 2, "Copper", 40, 0, 100),
+            new(2, 2, "Copper", 0, 60, ScuSell: 100)
+        ] };
+        var settings = new Settings
+        {
+            FilterMode = "advanced", BetweenTerminals = true, Origin = 1, Destination = 2,
+            SameSystem = false, Cargo = 80, Budget = 3000,
+            Observations = [new(2, 1, "buy", 80, 200001)]
+        };
+        var planner = new Planner(settings);
+        planner.SetMarket(market);
+        Assert.Equal(["Copper", "Gold"], planner.Ranked.Select(r => r.Commodity));
+        Assert.All(planner.Ranked, r => Assert.Equal(2, r.Destination.Id));
+        Assert.Equal(1500, planner.Active?.Profit);
+
+        settings.BothDirections = true;
+        planner.Calculate();
+        Assert.Equal([(2, 1, 1), (1, 2, 2), (1, 1, 2)], planner.Ranked.Select(r => r.Key));
+        Assert.True(planner.Active?.Local);
+        Assert.Equal(1, planner.Origin?.Id);
+        Assert.Equal(2, planner.Destination?.Id);
+        settings.MinRoi = 51;
+        planner.Calculate();
+        Assert.Equal((2, 1, 1), Assert.Single(planner.Ranked).Key);
+        settings.BothDirections = false;
+        planner.Calculate();
+        Assert.Null(planner.Active);
+    }
+
+    [Fact]
+    public void ExplicitDestinationSurvivesModeChangesAndNeverFallsBackToAnotherTerminal()
+    {
+        var settings = new Settings { FilterMode = "advanced", BetweenTerminals = true, Origin = 1, Destination = 3 };
+        var planner = new Planner(settings);
+        var market = Example();
+        planner.SetMarket(market);
+        Assert.Equal(3, Assert.Single(planner.Ranked).Destination.Id);
+        settings.FilterMode = "simple";
+        planner.Detect(new("Area18"));
+        Assert.Equal(2, Assert.Single(planner.Ranked).Destination.Id);
+        settings.FilterMode = "advanced";
+        settings.LocationMode = "auto";
+        planner.SelectTerminal(1);
+        Assert.Equal(3, Assert.Single(planner.Ranked).Destination.Id);
+        settings.BetweenTerminals = false;
+        planner.Calculate();
+        Assert.Equal(2, Assert.Single(planner.Ranked).Destination.Id);
+
+        settings.BetweenTerminals = true;
+        planner.SelectDestinationSystem("Stanton");
+        Assert.Null(planner.Active);
+        planner.SelectDestinationOrbit(settings.Orbit);
+        planner.SelectDestination(2);
+        Assert.NotNull(planner.Active);
+        market.Terminals[1] = market.Terminals[1] with { IsAvailableLive = 0 };
+        planner.SetMarket(market);
+        Assert.Null(planner.Destination);
+        Assert.Null(planner.Active);
+        planner.SetMarket(Example());
+        Assert.Equal(2, planner.Active?.Destination.Id);
+    }
+
+    [Fact]
     public void LagrangePointsUseParentAndLocationMatchesIgnorePunctuation()
     {
         var terminals = Example().Terminals;

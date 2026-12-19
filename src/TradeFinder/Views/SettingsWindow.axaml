@@ -2,7 +2,7 @@
              xmlns:shad="clr-namespace:ShadUI;assembly=ShadUI" x:Class="TradeFinder.SettingsWindow"
              Title="Settings" Width="780" Height="750" MinWidth="600" MinHeight="480" WindowStartupLocation="CenterOwner">
   <Grid RowDefinitions="*,Auto" Margin="22" RowSpacing="16">
-    <TabControl>
+    <TabControl x:Name="Tabs">
       <TabItem Header="Telemetry">
         <ScrollViewer>
           <StackPanel Spacing="16" Margin="0,18,0,0">
@@ -23,6 +23,22 @@
             </shad:Card>
             <CheckBox x:Name="LiveBalance" Content="Use my live balance as the trade budget" />
             <TextBlock Classes="detail" Text="While connected, use your full aUEC balance for route estimates. Your manual budget returns when the balance is unavailable. Enter cargo capacity manually." />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Plugins">
+        <ScrollViewer>
+          <StackPanel Spacing="14" Margin="0,18,0,0">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="heading" Text="Market providers" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="Scan for plugins" Classes="Outline small" Click="ScanPlugins" />
+            </Grid>
+            <TextBlock Classes="detail" Text="Enable one or more providers. Routes are ranked together, with both prices from the same provider. Save settings to apply changes." />
+            <StackPanel x:Name="PluginList" Spacing="10" />
+            <TextBlock Classes="detail" x:Name="PluginErrors" Foreground="#F6C781" IsVisible="False" />
+            <TextBlock Classes="heading" Text="Plugin directory" />
+            <SelectableTextBlock x:Name="PluginPath" TextWrapping="Wrap" />
+            <TextBlock Classes="detail" Text="Install trusted plugins only. Scanning loads .TradePlugin.dll files into the app. Executable .market scripts run only when enabled and refreshed. Restart after updating or removing a plugin." />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
