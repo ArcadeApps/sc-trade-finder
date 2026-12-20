@@ -33,6 +33,20 @@ dotnet publish src/TradeFinder -c Release -r linux-x64 --self-contained -o bin/m
 
 Distribute the entire `bin/managed` directory together. The target machine needs the desktop libraries listed above and optional Tesseract for OCR. The .NET runtime is included.
 
+### GitLab builds and releases
+
+Branch and merge request pipelines build the solution in Release mode, run the headless tests and package the self-contained Linux x64 app. When a branch has an open merge request, GitLab runs the merge request pipeline only. Download the archive and checksum from the `linux-x64` job artifacts, which expire after one week.
+
+Push a new tag matching `vMAJOR.MINOR.PATCH` (for example, `v1.2.3`) to publish a release. After the same checks pass, the `release` job uploads both files to the GitLab package registry and links them from the project's Releases page. Both jobs use a Linux x64 Docker runner tagged `docker`. Publishing uses the built-in CI job token.
+
+With both files in the same directory, verify the download and start the app.
+
+```sh
+sha256sum -c sc-trade-finder-linux-x64.tar.gz.sha256
+tar -xzf sc-trade-finder-linux-x64.tar.gz
+./sc-trade-finder/TradeFinder --show
+```
+
 ## Upgrading from Electron
 
 Close the old app before the first launch. The companion reads the original settings and imports the packaged desktop app's local storage from a temporary copy of its LevelDB database. This includes the market cache, manual origin, filters, cargo, budget, appearance and reviewed price reports. Original Electron files remain in place. If you previously selected a specific monitor, reselect it in **Settings → Overlay** because Avalonia identifies displays differently.
