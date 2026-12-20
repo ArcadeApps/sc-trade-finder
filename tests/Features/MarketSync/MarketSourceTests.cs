@@ -212,6 +212,10 @@ public class MarketSourceTests : IDisposable
         Assert.Empty(source.Configuration(settings));
         Assert.Equal(["uex"], settings.ActiveIds);
         dialog.ApplyTo(settings);
+        var next = dialog.CreateConfiguration(source);
+        Assert.Single(next.Inputs).Value.Text = "Stanton";
+        dialog.SaveConfiguration(source, next);
+        next.Close();
         dialog.Close();
         storage.Save(settings);
         var saved = storage.Load().Settings;

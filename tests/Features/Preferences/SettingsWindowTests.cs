@@ -1,11 +1,14 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using TradeFinder.Features.Overlay;
 using TradeFinder.Features.Preferences;
 using TradeFinder.Shared;
 using TradeFinder.Shell;
@@ -19,6 +22,87 @@ public class SettingsWindowTests : IDisposable
     public void Dispose() => temp.Delete(true);
 
     [AvaloniaFact]
+    public void RepeatedSavesApplyImmediatelyAndCloseDiscardsOnlyLaterEdits()
+    {
+        var storage = new Storage(temp.FullName);
+        var settings = new Settings();
+        var window = new MainWindow(storage, (settings, SampleMarket.Create(), null));
+        window.Show();
+        window.Plan.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
+        var tabs = dialog.FindControl<TabControl>("Tabs")!;
+        tabs.SelectedIndex = 2;
+        var widgets = dialog.FindControl<ComboBox>("Widgets")!;
+        widgets.SelectedIndex = 1;
+        var enabled = dialog.FindControl<CheckBox>("Enabled")!;
+        var margin = dialog.FindControl<NumericUpDown>("OffsetX")!;
+        var saved = dialog.FindControl<TextBlock>("Saved")!;
+        var error = dialog.FindControl<TextBlock>("Error")!;
+        void Save() => dialog.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        enabled.IsChecked = false;
+        margin.Value = 78;
+        Save();
+        Assert.True(dialog.IsVisible);
+        Assert.True(saved.IsVisible);
+        Assert.False(window.Overlay.ShouldShow);
+        Assert.Equal(78, storage.Load().Settings.Overlay.Widgets["location"].MarginX);
+
+        var path = dialog.FindControl<TextBox>("PathField")!;
+        path.Text = "relative.xml";
+        enabled.IsChecked = true;
+        Save();
+        Assert.False(saved.IsVisible);
+        Assert.Contains("absolute path", error.Text);
+        Assert.False(window.Overlay.ShouldShow);
+        path.Text = "";
+        margin.Value = 110;
+        Save();
+        Assert.True(saved.IsVisible);
+        Assert.True(string.IsNullOrEmpty(error.Text));
+        Assert.True(window.Overlay.ShouldShow);
+        Assert.Equal(2, tabs.SelectedIndex);
+        Assert.Equal(1, widgets.SelectedIndex);
+        Assert.Same(dialog, Assert.Single(window.OwnedWindows));
+
+        margin.Value = 200;
+        dialog.FindControl<Button>("CloseButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(dialog.IsVisible);
+        Assert.Equal(110, settings.Overlay.Widgets["location"].MarginX);
+        Assert.Equal(110, storage.Load().Settings.Overlay.Widgets["location"].MarginX);
+        window.Stop();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FailedWriteCanBeRetriedWithoutClosingSettings()
+    {
+        var storage = new Storage(temp.FullName);
+        var window = new MainWindow(storage, (new Settings(), SampleMarket.Create(), null));
+        window.Show();
+        window.Plan.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
+        var save = dialog.FindControl<Button>("SaveButton")!;
+        var saved = dialog.FindControl<TextBlock>("Saved")!;
+        var error = dialog.FindControl<TextBlock>("Error")!;
+        var blocked = Directory.CreateDirectory(Path.Combine(temp.FullName, "companion.json"));
+        dialog.FindControl<CheckBox>("Enabled")!.IsChecked = false;
+        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(window.Overlay.ShouldShow);
+        Assert.False(saved.IsVisible);
+        Assert.Contains("session only", error.Text);
+
+        blocked.Delete();
+        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(saved.IsVisible);
+        Assert.True(string.IsNullOrEmpty(error.Text));
+        Assert.False(storage.Load().Settings.Overlay.Enabled);
+        dialog.Close();
+        window.Stop();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void SettingsAreDraftsUntilApplied()
     {
         var s = new Settings();
@@ -28,6 +112,221 @@ public class SettingsWindowTests : IDisposable
         Assert.Equal(24, s.Overlay.Widgets["route"].MarginX);
         dialog.ApplyTo(s);
         Assert.Equal(80, s.Overlay.Widgets["route"].MarginX);
+        dialog.Close();
+    }
+
+    [AvaloniaFact]
+    public void DraggingInScaledPreviewMovesOnlyTheSelectedWidgetAndPersistsOnApply()
+    {
+        var storage = new Storage(temp.FullName);
+        var settings = new Settings();
+        var dialog = new SettingsWindow(settings, storage: storage) { TitleBarAnimationEnabled = false };
+        dialog.FindControl<TabControl>("Tabs")!.SelectedIndex = 2;
+        dialog.Show();
+        var preview = dialog.FindControl<Canvas>("Preview")!;
+        var tile = preview.Children.Single(c => c.Tag as string == "location");
+        var anchor = dialog.FindControl<ComboBox>("Anchor")!;
+        var x = dialog.FindControl<NumericUpDown>("OffsetX")!;
+        var y = dialog.FindControl<NumericUpDown>("OffsetY")!;
+        var grab = new Point(tile.Width / 4, tile.Height / 4);
+        var start = tile.TranslatePoint(grab, dialog)!.Value;
+        dialog.MouseDown(start, MouseButton.Left);
+        dialog.MouseUp(start, MouseButton.Left);
+        Assert.Equal("BottomLeft", anchor.SelectedItem);
+
+        start = tile.TranslatePoint(grab, dialog)!.Value;
+        dialog.MouseDown(start, MouseButton.Left);
+        dialog.MouseMove(start + new Point(1, 1), RawInputModifiers.LeftMouseButton);
+        Assert.Equal("BottomLeft", anchor.SelectedItem);
+        var target = preview.TranslatePoint(new Point((preview.Width - tile.Width) / 2,
+            (preview.Height - tile.Height) / 4) + grab, dialog)!.Value;
+        dialog.MouseMove(target, RawInputModifiers.LeftMouseButton);
+        Assert.Equal(Widget.Free, anchor.SelectedItem);
+        Assert.InRange(x.Value!.Value, 49.5m, 50.5m);
+        Assert.InRange(y.Value!.Value, 24.5m, 25.5m);
+
+        var outside = preview.TranslatePoint(new Point(preview.Width + 10, -10), dialog)!.Value;
+        dialog.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+        dialog.MouseUp(outside, MouseButton.Left);
+        dialog.MouseMove(start);
+        Assert.Equal(100, x.Value);
+        Assert.Equal(0, y.Value);
+        Assert.Equal("BottomLeft", settings.Overlay.Widgets["location"].Anchor);
+        dialog.ApplyTo(settings);
+        dialog.Close();
+        storage.Save(settings);
+        var widgets = storage.Load().Settings.Overlay.Widgets;
+        Assert.Equal(new Widget(true, Widget.Free) { X = 100, Y = 0 }, widgets["location"]);
+        Assert.Equal(new Widget(true, "TopLeft"), widgets["route"]);
+    }
+
+    [AvaloniaFact]
+    public void DroppingOnAnAnchorAvoidsItUnlessShiftIsHeld()
+    {
+        var storage = new Storage(temp.FullName);
+        var settings = new Settings();
+        var dialog = new SettingsWindow(settings, storage: storage) { TitleBarAnimationEnabled = false };
+        dialog.FindControl<TabControl>("Tabs")!.SelectedIndex = 2;
+        dialog.Show();
+        var preview = dialog.FindControl<Canvas>("Preview")!;
+        var route = preview.Children.OfType<Border>().Single(c => c.Tag as string == "route");
+        var location = preview.Children.OfType<Border>().Single(c => c.Tag as string == "location");
+        var warning = dialog.FindControl<TextBlock>("OverlapWarning")!;
+        var grab = new Point(100, 50);
+        var target = route.TranslatePoint(grab, dialog)!.Value;
+        foreach (var shift in new[] { false, true })
+        {
+            var modifiers = shift ? RawInputModifiers.Shift : RawInputModifiers.None;
+            dialog.MouseDown(location.TranslatePoint(grab, dialog)!.Value, MouseButton.Left);
+            dialog.MouseMove(target, modifiers | RawInputModifiers.LeftMouseButton);
+            Assert.True(warning.IsVisible);
+            Assert.NotNull(route.BorderBrush);
+            Assert.NotNull(location.BorderBrush);
+            dialog.MouseUp(target, MouseButton.Left, modifiers);
+            Assert.False(warning.IsVisible);
+            Assert.Equal(24, Canvas.GetTop(route));
+            if (shift) Assert.InRange(Canvas.GetTop(location), 23, 25);
+            else Assert.Equal(Canvas.GetTop(route) + route.Height + 8, Canvas.GetTop(location));
+            dialog.UpdateLayout();
+        }
+        dialog.ApplyTo(settings);
+        dialog.Close();
+        storage.Save(settings);
+        var saved = storage.Load().Settings.Overlay;
+        Assert.True(saved.Widgets["location"].AllowOverlap);
+        Assert.Equal("location", Assert.Single(saved.FreeOrder));
+    }
+
+    [AvaloniaFact]
+    public void NormalDropSavesTheSnappedPositionEvenWhenLiveWidgetsAreShorter()
+    {
+        var storage = new Storage(temp.FullName);
+        var settings = new Settings();
+        var dialog = new SettingsWindow(settings, storage: storage) { TitleBarAnimationEnabled = false };
+        dialog.FindControl<TabControl>("Tabs")!.SelectedIndex = 2;
+        dialog.Show();
+        var preview = dialog.FindControl<Canvas>("Preview")!;
+        var screen = new Size(preview.Width, preview.Height);
+        var route = preview.Children.Single(c => c.Tag as string == "route");
+        var location = preview.Children.Single(c => c.Tag as string == "location");
+        var grab = new Point(100, 50);
+        // The raw drop is closer to the right edge in the preview, but closer to
+        // the bottom edge when Route only has one line of text.
+        var target = route.TranslatePoint(grab + new Point(186, 0), dialog)!.Value;
+        dialog.MouseDown(location.TranslatePoint(grab, dialog)!.Value, MouseButton.Left);
+        dialog.MouseMove(target, RawInputModifiers.LeftMouseButton);
+        dialog.MouseUp(target, MouseButton.Left);
+        var snapped = Canvas.GetLeft(route) + route.Width + 8;
+        Assert.Equal(snapped, Canvas.GetLeft(location), 3);
+        var percent = dialog.FindControl<NumericUpDown>("OffsetX")!.Value;
+        dialog.FindControl<ComboBox>("Widgets")!.SelectedIndex = 0;
+        dialog.ApplyTo(settings);
+        dialog.Close();
+
+        storage.Save(settings);
+        var saved = storage.Load().Settings.Overlay;
+        var sizes = new Dictionary<string, Size> { ["route"] = new(308, 63), ["location"] = new(308, 63) };
+        var live = OverlayLayout.Arrange(saved, screen, sizes);
+        Assert.Equal(snapped, live["location"].Left, 3);
+        Assert.InRange(live["location"].Top, 22, 27);
+        Assert.Equal(snapped, saved.Widgets["location"].Position(screen, sizes["location"]).X, 3);
+        Assert.Equal(Math.Round(snapped * 100 / (screen.Width - route.Width), 2), (double)percent!.Value, 2);
+    }
+
+    [AvaloniaFact]
+    public void DifferentAnchorsWarnWithoutMovingAndAvoidanceCanBeDisabled()
+    {
+        var settings = new Settings();
+        settings.Overlay.Widgets["location"] = new(true, "TopCenter", -800, 24);
+        var dialog = new SettingsWindow(settings);
+        dialog.Show();
+        var warning = dialog.FindControl<TextBlock>("OverlapWarning")!;
+        Assert.True(warning.IsVisible);
+        dialog.FindControl<CheckBox>("AvoidOverlap")!.IsChecked = false;
+        Assert.False(warning.IsVisible);
+        Assert.True(settings.Overlay.AvoidOverlap);
+        dialog.ApplyTo(settings);
+        Assert.False(settings.Overlay.AvoidOverlap);
+        Assert.Equal(-800, settings.Overlay.Widgets["location"].MarginX);
+        dialog.Close();
+    }
+
+    [AvaloniaFact]
+    public void FreeMarginsTrackOppositeEdgesAndKeepTheirPixelDistanceAfterReload()
+    {
+        var storage = new Storage(temp.FullName);
+        var settings = new Settings();
+        var dialog = new SettingsWindow(settings, storage: storage);
+        dialog.FindControl<TabControl>("Tabs")!.SelectedIndex = 2;
+        dialog.Show();
+        var anchor = dialog.FindControl<ComboBox>("Anchor")!;
+        var margins = dialog.FindControl<Grid>("FreeMargins")!;
+        var left = dialog.FindControl<NumericUpDown>("LeftMargin")!;
+        var right = dialog.FindControl<NumericUpDown>("RightMargin")!;
+        var top = dialog.FindControl<NumericUpDown>("TopMargin")!;
+        var bottom = dialog.FindControl<NumericUpDown>("BottomMargin")!;
+        var preview = dialog.FindControl<Canvas>("Preview")!;
+        var route = preview.Children.Single(c => c.Tag as string == "route");
+        Assert.False(margins.IsVisible);
+        anchor.SelectedItem = Widget.Free;
+        Assert.True(margins.IsVisible);
+        left.Value = 173;
+        top.Value = 212;
+        Assert.Equal(173, Canvas.GetLeft(route));
+        Assert.Equal(212, Canvas.GetTop(route));
+        Assert.Equal(right.Maximum - 173, right.Value);
+        Assert.Equal(bottom.Maximum - 212, bottom.Value);
+        right.Value = 28;
+        bottom.Value = 37;
+        Assert.Equal(left.Maximum - 28, left.Value);
+        Assert.Equal(top.Maximum - 37, top.Value);
+        Assert.Equal(100 * (right.Maximum - 28) / right.Maximum,
+            dialog.FindControl<NumericUpDown>("OffsetX")!.Value!.Value, 6);
+        dialog.ApplyTo(settings);
+        dialog.Close();
+        storage.Save(settings);
+
+        var saved = storage.Load().Settings;
+        var widget = saved.Overlay.Widgets["route"];
+        Assert.Equal(Widget.Free, widget.Anchor);
+        Assert.Equal(new Point(1280 - 308 - 28, 720 - 63 - 37), widget.Position(new(1280, 720), new(308, 63)));
+        Assert.Equal(default(Point), widget.Position(new(315, 70), new(308, 63)));
+        var reopened = new SettingsWindow(saved, storage: storage);
+        reopened.Show();
+        Assert.Equal(28, reopened.FindControl<NumericUpDown>("RightMargin")!.Value);
+        Assert.Equal(37, reopened.FindControl<NumericUpDown>("BottomMargin")!.Value);
+        reopened.FindControl<NumericUpDown>("OffsetX")!.Value = 50;
+        reopened.ApplyTo(saved);
+        reopened.Close();
+        widget = saved.Overlay.Widgets["route"];
+        Assert.Equal(new Point(486, 620), widget.Position(new(1280, 720), new(308, 63)));
+        Assert.Null(widget.MoveTo(new(50, 70), new(1280, 720), new(308, 63)).Vertical);
+    }
+
+    [AvaloniaFact]
+    public void FreePositionFieldsSwitchBackToSavedPixelMargins()
+    {
+        var settings = new Settings();
+        settings.Overlay.Widgets["cargo"] = new(false, "Center", -120, 200);
+        var dialog = new SettingsWindow(settings);
+        dialog.Show();
+        dialog.FindControl<ComboBox>("Widgets")!.SelectedIndex = 2;
+        var anchor = dialog.FindControl<ComboBox>("Anchor")!;
+        var x = dialog.FindControl<NumericUpDown>("OffsetX")!;
+        var y = dialog.FindControl<NumericUpDown>("OffsetY")!;
+        anchor.SelectedItem = Widget.Free;
+        Assert.Equal(0, x.Minimum);
+        Assert.Equal(100, y.Maximum);
+        x.Value = 15.75m;
+        y.Value = 70;
+        dialog.ApplyTo(settings);
+        Assert.Equal(new Widget(false, Widget.Free, -120, 200) { X = 15.75, Y = 70 },
+            settings.Overlay.Widgets["cargo"]);
+        anchor.SelectedItem = "Center";
+        Assert.Equal(-120, x.Value);
+        Assert.Equal(200, y.Value);
+        dialog.ApplyTo(settings);
+        Assert.Equal(new Widget(false, "Center", -120, 200), settings.Overlay.Widgets["cargo"]);
         dialog.Close();
     }
 
@@ -135,14 +434,16 @@ public class SettingsWindowTests : IDisposable
         var saved = storage.Load().Settings;
         Assert.Equal("#FFD700", saved.Colors["ProfitColor"]);
 
-        dialog = OpenAppearance(window);
-        gain = Pickers(dialog)["Profit and success messages"];
+        var save = dialog.FindControl<Button>("SaveButton")!;
+        Assert.Equal(Colors.Navy, ((ISolidColorBrush)save.Background!).Color);
+        Assert.Equal(Colors.White, ((ISolidColorBrush)save.Foreground!).Color);
         dialog.FindControl<Button>("ResetColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(Color.Parse("#64E2B1"), gain.Color);
         Assert.Equal(Colors.Gold, ((ISolidColorBrush)profit.Foreground!).Color);
         SaveAppearance(dialog);
         Assert.Equal(Color.Parse("#64E2B1"), ((ISolidColorBrush)profit.Foreground!).Color);
         Assert.Equal(110, settings.Scale("body"));
+        dialog.Close();
         window.Stop();
         window.Close();
 
@@ -193,12 +494,11 @@ public class SettingsWindowTests : IDisposable
         Assert.Equal("#000080", saved["OverlayBackgroundColor"]);
         Assert.Equal("#008080", saved["OverlayBorderColor"]);
 
-        dialog = OpenAppearance(window);
-        pickers = Pickers(dialog);
         dialog.FindControl<Button>("ResetOverlayColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(Colors.Cyan, pickers["Route highlights"].Color);
         Assert.Equal(Color.Parse("#BDA6FF"), pickers["Widget titles"].Color);
         Assert.Equal(Colors.White, pickers["Widget text"].Color);
+        Assert.Equal(Colors.White, ((ISolidColorBrush)lines[1].Foreground!).Color);
         Assert.Equal(Colors.Gold, title.Color);
         pickers["Widget titles"].Color = Colors.Orange;
         dialog.FindControl<Button>("ResetColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

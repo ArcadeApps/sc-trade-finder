@@ -17,9 +17,10 @@ internal sealed class WindowsOverlay : IDisposable
     private readonly nint handle;
     private readonly Action<string> notify;
     private readonly Dictionary<int, Action> shortcuts = [];
-    private readonly List<(nint Handle, Control Control, Widget Widget)> layers = [];
+    private readonly List<(nint Handle, Control Control)> layers = [];
     private readonly SubclassProc mouse;
     private Screen? screen;
+    private OverlaySettings? settings;
 
     public WindowsOverlay(Window main, nint handle, Action toggle, Action toggleInput, Action<string> notify)
     {
@@ -61,6 +62,7 @@ internal sealed class WindowsOverlay : IDisposable
     {
         Hide();
         screen = target;
+        settings = layout;
         const uint layered = 0x80000, noActivate = 0x08000000, toolWindow = 0x80, topmost = 8, transparent = 0x20;
         const uint popup = 0x80000000, staticNotify = 0x100;
         uint styles = layered | noActivate | toolWindow | topmost | (clickThrough ? transparent : 0);
@@ -72,7 +74,7 @@ internal sealed class WindowsOverlay : IDisposable
             control.Opacity = layout.Opacity / 100;
             var hwnd = CreateWindowEx(styles, "STATIC", "", popup | staticNotify,
                 target.Bounds.X, target.Bounds.Y, 0, 0, 0, 0, 0, 0);
-            if (hwnd != 0) layers.Add((hwnd, control, widget));
+            if (hwnd != 0) layers.Add((hwnd, control));
             if (hwnd == 0 || (!clickThrough && !SetWindowSubclass(hwnd, mouse, 1, 0)))
             {
                 Fail(new Win32Exception());
@@ -86,15 +88,15 @@ internal sealed class WindowsOverlay : IDisposable
 
     public void Update()
     {
-        if (screen == null) return;
+        if (screen == null || settings == null) return;
         try
         {
             var scale = screen.Scaling;
             var bounds = screen.Bounds;
-            foreach (var (hwnd, control, widget) in layers)
+            var placed = OverlayWindow.LayoutWidgets(layers.Select(l => l.Control), scale, bounds.Size.ToSize(scale), settings);
+            foreach (var (hwnd, control) in layers)
             {
-                var size = OverlayWindow.LayoutWidget(control, scale);
-                var point = widget.Position(bounds.Size.ToSize(scale), control.Bounds.Size);
+                var (size, point) = placed[control];
                 var position = new PixelPoint(bounds.X + (int)Math.Round(point.X * scale),
                     bounds.Y + (int)Math.Round(point.Y * scale));
                 using var bitmap = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
@@ -146,6 +148,7 @@ internal sealed class WindowsOverlay : IDisposable
         foreach (var layer in layers) DestroyWindow(layer.Handle);
         layers.Clear();
         screen = null;
+        settings = null;
     }
 
     public void Dispose()
