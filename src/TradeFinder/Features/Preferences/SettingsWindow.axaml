@@ -82,6 +82,18 @@
                 <NumericUpDown x:Name="OffsetY" Maximum="10000" FormatString="0.##" />
               </StackPanel>
             </Grid>
+            <Grid x:Name="StackOptions" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="12">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="STACK DIRECTION" />
+                <ComboBox x:Name="StackOrder" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Classes="label" Text="STACK GAP  ·  PX" />
+                <NumericUpDown x:Name="StackGap" Minimum="0" Maximum="100" />
+              </StackPanel>
+              <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="detail"
+                         Text="Applies to all widgets sharing this anchor when overlap avoidance is on." />
+            </Grid>
             <Grid x:Name="FreeMargins" ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="12">
               <StackPanel Spacing="6">
                 <TextBlock Classes="label" Text="LEFT MARGIN  ·  PX" />

@@ -23,7 +23,7 @@ internal static class OverlayLayout
                      .GroupBy(id => widgets[id].Anchor))
         {
             foreach (var id in group) placed[id] = preferred[id];
-            StackAnchored(group, widgets, screen, preferred, placed);
+            if (group.Count() > 1) StackAnchored(group, settings, screen, preferred, placed);
         }
 
         // Unedited free widgets have priority over more recently positioned ones.
@@ -37,41 +37,60 @@ internal static class OverlayLayout
         return placed;
     }
 
-    private static void StackAnchored(IGrouping<string, string> group, Dictionary<string, Widget> widgets,
+    private static void StackAnchored(IGrouping<string, string> group, OverlaySettings settings,
         Size screen, Dictionary<string, Rect> preferred, Dictionary<string, Rect> placed)
     {
+        var stack = settings.StackFor(group.Key);
         // Only join stacks that collide. A newly centered stack may reach another one.
         var stacks = group.Select(id => new List<string> { id }).ToList();
         while (stacks.Count > 1)
         {
             var pair = (from a in stacks from b in stacks
-                        where a != b && a.Any(i => b.Any(j => TooClose(placed[i], placed[j])))
+                        where a != b && a.Any(i => b.Any(j => TooClose(placed[i], placed[j], stack.Gap)))
                         select (a, b)).FirstOrDefault();
             if (pair.a == null) break;
             pair.a.AddRange(pair.b);
             stacks.Remove(pair.b);
 
-            // Use the original widget order to break ties between identical margins.
-            var members = group.Where(pair.a.Contains).OrderBy(id => widgets[id].MarginY).ToArray();
-            var height = members.Sum(id => preferred[id].Height + Gap) - Gap;
-            var bottom = group.Key.StartsWith("Bottom");
-            var top = bottom ? preferred[members[0]].Bottom - height
-                : group.Key.StartsWith("Top") ? preferred[members[0]].Top
-                : members.Average(id => preferred[id].Center.Y) - height / 2;
-            top = Math.Clamp(top, 0, Math.Max(0, screen.Height - height));
-            foreach (var id in bottom ? members.Reverse() : members)
+            var direction = stack.Direction;
+            var horizontal = direction is StackDirection.Right or StackDirection.Left;
+            var spacing = (pair.a.Count - 1) * stack.Gap;
+            var width = pair.a.Sum(id => preferred[id].Width) + spacing;
+            var height = pair.a.Sum(id => preferred[id].Height) + spacing;
+            // A smaller monitor may only have room along the other axis.
+            if (horizontal && width > screen.Width && height <= screen.Height)
+                direction = group.Key.StartsWith("Bottom") ? StackDirection.Up : StackDirection.Down;
+            else if (!horizontal && height > screen.Height && width <= screen.Width)
+                direction = group.Key.EndsWith("Right") ? StackDirection.Left : StackDirection.Right;
+
+            horizontal = direction is StackDirection.Right or StackDirection.Left;
+            var length = horizontal ? width : height;
+            var space = horizontal ? screen.Width : screen.Height;
+            var near = horizontal ? group.Key.EndsWith("Left") : group.Key.StartsWith("Top");
+            var far = horizontal ? group.Key.EndsWith("Right") : group.Key.StartsWith("Bottom");
+            // Keep the entire stack aligned to the anchor, even when the order is reversed.
+            var members = group.Where(pair.a.Contains).OrderBy(id =>
+                horizontal ? settings.Widgets[id].MarginX : settings.Widgets[id].MarginY).ToArray();
+            var first = preferred[members[0]];
+            var start = near ? (horizontal ? first.Left : first.Top)
+                : far ? (horizontal ? first.Right : first.Bottom) - length
+                : members.Average(id => horizontal ? preferred[id].Center.X : preferred[id].Center.Y) - length / 2;
+            start = Math.Clamp(start, 0, Math.Max(0, space - length));
+            if (direction is StackDirection.Up or StackDirection.Left) Array.Reverse(members);
+            foreach (var id in members)
             {
                 var rect = preferred[id];
-                var y = Math.Min(top, Math.Max(0, screen.Height - rect.Height));
-                placed[id] = new Rect(rect.X, y, rect.Width, rect.Height);
-                top += rect.Height + Gap;
+                var extent = horizontal ? rect.Width : rect.Height;
+                var offset = Math.Min(start, Math.Max(0, space - extent));
+                placed[id] = new Rect(horizontal ? new Point(offset, rect.Y) : new Point(rect.X, offset), rect.Size);
+                start += extent + stack.Gap;
             }
         }
     }
 
-    private static bool TooClose(Rect a, Rect b) =>
-        a.Right + Gap > b.Left + Tolerance && b.Right + Gap > a.Left + Tolerance &&
-        a.Bottom + Gap > b.Top + Tolerance && b.Bottom + Gap > a.Top + Tolerance;
+    private static bool TooClose(Rect a, Rect b, double gap = Gap) =>
+        a.Right + gap > b.Left + Tolerance && b.Right + gap > a.Left + Tolerance &&
+        a.Bottom + gap > b.Top + Tolerance && b.Bottom + gap > a.Top + Tolerance;
 
     private static Rect Nearest(Rect target, Size screen, ICollection<Rect> occupied)
     {

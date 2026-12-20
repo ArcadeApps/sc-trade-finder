@@ -140,7 +140,9 @@ In **Free** mode, enter a pixel margin to keep the widget a fixed distance from 
 
 You can also select a widget in the list, pick one of nine anchors and set pixel margins. For a centered widget, use positive or negative offsets along the centered axis. Click **Save settings** to apply your layout.
 
-**Avoid overlapping widgets** is on by default. Widgets sharing an anchor stack with an 8 px gap when they collide. Top anchors stack downward, bottom anchors upward, and center anchors around the center. If different anchors overlap, the preview highlights both in amber so you can adjust their margins.
+**Avoid overlapping widgets** is on by default. When widgets at the same anchor collide, they stack vertically with an 8 px gap. Bottom anchors stack upward. Center anchors keep the stack centered.
+
+Select an anchored widget to change **Stack direction** and **Stack gap** for all widgets at that anchor. You can stack in either direction vertically or horizontally, with a gap of 0–100 px. For example, choose **Left to right** at TopLeft to put Route and Location side by side. If the stack only fits along the other axis, the overlay uses that axis until there's room again. If different anchors overlap, the preview highlights both so you can adjust their margins.
 
 Anchored widgets take priority. Drop a free widget over another widget to place it in the nearest open space. **Save settings** keeps the position where the widget landed in the preview. Hold **Shift** as you drop it to allow overlap until you move it again. Turn off **Avoid overlapping widgets** to use all positions as entered.
 

@@ -4,6 +4,10 @@ namespace TradeFinder.Shared;
 
 public record FreeMargin(double Pixels, bool FromEnd);
 
+public enum StackDirection { Down, Up, Right, Left }
+
+public record AnchorStack(StackDirection Direction, double Gap = 8);
+
 public record Widget(bool Enabled, string Anchor, double MarginX = 24, double MarginY = 24)
 {
     public const string Free = "Free";
@@ -82,6 +86,7 @@ public record OverlaySettings
     public double Opacity { get; set; } = 90;
     public bool ClickThrough { get; set; } = true;
     public bool AvoidOverlap { get; set; } = true;
+    public Dictionary<string, AnchorStack> AnchorStacks { get; set; } = [];
     public string[] FreeOrder { get; set; } = [];
     public Dictionary<string, Widget> Widgets { get; set; } = new()
     {
@@ -91,13 +96,23 @@ public record OverlaySettings
         ["market"] = new(false, "BottomRight")
     };
 
+    public AnchorStack StackFor(string anchor)
+    {
+        var stack = AnchorStacks?.GetValueOrDefault(anchor);
+        if (stack == null || !Enum.IsDefined(stack.Direction))
+            return new(anchor.StartsWith("Bottom") ? StackDirection.Up : StackDirection.Down);
+        return stack with { Gap = Math.Clamp(stack.Gap, 0, 100) };
+    }
+
     public OverlaySettings Normalize()
     {
         var defaults = new OverlaySettings();
         foreach (var (key, fallback) in defaults.Widgets)
             defaults.Widgets[key] = Widgets?.GetValueOrDefault(key)?.Normalize(fallback.Anchor) ?? fallback;
         var order = (FreeOrder ?? []).Where(id => id != null && defaults.Widgets.ContainsKey(id)).Distinct().ToArray();
-        return this with { Opacity = Math.Clamp(Opacity, 20, 100), Widgets = defaults.Widgets, FreeOrder = order };
+        var stacks = Widget.Anchors.Where(a => AnchorStacks?.ContainsKey(a) == true).ToDictionary(a => a, StackFor);
+        return this with { Opacity = Math.Clamp(Opacity, 20, 100), Widgets = defaults.Widgets,
+            AnchorStacks = stacks, FreeOrder = order };
     }
 
     public void PlaceLast(string id) => FreeOrder = [.. FreeOrder.Where(key => key != id), id];

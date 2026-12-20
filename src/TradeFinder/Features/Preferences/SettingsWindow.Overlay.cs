@@ -32,14 +32,19 @@ public partial class SettingsWindow
         PassThrough.IsChecked = draft.ClickThrough;
         Alpha.Value = (decimal)draft.Opacity;
         AvoidOverlap.IsChecked = draft.AvoidOverlap;
+        StackOptions.IsEnabled = draft.AvoidOverlap;
         AvoidOverlap.IsCheckedChanged += (_, _) =>
         {
             draft.AvoidOverlap = AvoidOverlap.IsChecked == true;
+            StackOptions.IsEnabled = draft.AvoidOverlap;
             Draw();
         };
         Widgets.ItemsSource = OverlayWindow.Labels.Values.ToArray();
         Widgets.SelectedIndex = 0;
         Anchor.ItemsSource = Widget.Anchors.Append(Widget.Free).ToArray();
+        StackOrder.ItemsSource = new[] { "Top to bottom", "Bottom to top", "Left to right", "Right to left" };
+        StackOrder.SelectionChanged += (_, _) => EditStack();
+        StackGap.ValueChanged += (_, _) => EditStack();
         LoadDisplays(draft.DisplayId);
         Screens.Changed += OnScreensChanged;
         Closed += (_, _) => Screens.Changed -= OnScreensChanged;
@@ -102,6 +107,13 @@ public partial class SettingsWindow
         var widget = draft.Widgets[Key];
         var free = widget.Anchor == Widget.Free;
         FreeMargins.IsVisible = free;
+        StackOptions.IsVisible = !free;
+        if (!free)
+        {
+            var stack = draft.StackFor(widget.Anchor);
+            StackOrder.SelectedIndex = (int)stack.Direction;
+            StackGap.Value = (decimal)stack.Gap;
+        }
         ShowWidget.IsChecked = widget.Enabled;
         Anchor.SelectedItem = widget.Anchor;
         LabelX.Text = free ? "HORIZONTAL POSITION  ·  %" : "HORIZONTAL MARGIN  ·  PX";
@@ -111,6 +123,15 @@ public partial class SettingsWindow
         OffsetX.Maximum = OffsetY.Maximum = free ? 100 : 10000;
         ShowCoordinates(widget);
         updating = false;
+        Draw();
+    }
+
+    private void EditStack()
+    {
+        if (updating || StackOrder.SelectedIndex < 0 || StackGap.Value is not decimal gap) return;
+        var anchor = draft.Widgets[Key].Anchor;
+        if (anchor == Widget.Free) return;
+        draft.AnchorStacks[anchor] = new((StackDirection)StackOrder.SelectedIndex, (double)gap);
         Draw();
     }
 
