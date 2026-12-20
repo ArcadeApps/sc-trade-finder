@@ -80,6 +80,7 @@ public sealed class Settings
     public bool SameSystem { get; set; } = true;
     public OverlaySettings Overlay { get; set; } = new();
     public List<Observation> Observations { get; set; } = [];
+    public Dictionary<string, string> Colors { get; set; } = [];
     public Dictionary<string, double> FontScales { get; set; } = new();
     public double Scale(string group) => Math.Round(Math.Clamp(FontScales.GetValueOrDefault(group, 100.5), 80, 200) * 2) / 2;
 

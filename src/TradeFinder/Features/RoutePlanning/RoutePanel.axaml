@@ -6,7 +6,7 @@
       <StackPanel Spacing="16">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="heading" Text="Trade filters" VerticalAlignment="Center" />
-          <Border Grid.Column="1" Background="#0E0E14" CornerRadius="9" Padding="4">
+          <Border Grid.Column="1" Background="{DynamicResource WindowBackgroundColor}" CornerRadius="9" Padding="4">
             <StackPanel Orientation="Horizontal" Spacing="3">
               <Button x:Name="Simple" Classes="small" Content="Simple" />
               <Button x:Name="Advanced" Classes="small" Content="Advanced" />

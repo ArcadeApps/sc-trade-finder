@@ -36,30 +36,11 @@ internal sealed class OverlayWindow
         this.notify = notify;
         layout = settings;
         clickThrough = settings.ClickThrough;
-        foreach (var (id, label) in Labels)
+        foreach (var id in Labels.Keys)
         {
-            var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, FontSize = 14 };
+            var text = new TextBlock();
             values[id] = text;
-            var widget = new Border
-            {
-                Tag = id,
-                Padding = new(16, 12),
-                Width = 308,
-                CornerRadius = new(10),
-                Background = Brush.Parse("#13131F"),
-                BorderThickness = new(1),
-                BorderBrush = Brush.Parse("#554776"),
-                Child = new StackPanel
-                {
-                    Spacing = 6,
-                    Children =
-                    {
-                        new TextBlock { Text = label.ToUpperInvariant(), FontWeight = FontWeight.SemiBold,
-                            FontSize = 11, Foreground = Brush.Parse("#BDA6FF"), LetterSpacing = 1 },
-                        text
-                    }
-                }
-            };
+            var widget = CreateWidget(id, text, key => (IBrush)Application.Current!.Resources[key]!);
             widget.SizeChanged += (_, _) => Place(widget);
             canvas.Children.Add(widget);
         }
@@ -67,6 +48,33 @@ internal sealed class OverlayWindow
 
         // Always allow recovery if another program owns the shortcut.
         canvas.DoubleTapped += (_, _) => { if (!clickThrough) ToggleInput(); };
+    }
+
+    internal static Border CreateWidget(string id, TextBlock text, Func<string, IBrush> brush)
+    {
+        text.TextWrapping = TextWrapping.Wrap;
+        text.Foreground = brush("OverlayText");
+        text.FontSize = 14;
+        return new Border
+        {
+            Tag = id,
+            Padding = new(16, 12),
+            Width = 308,
+            CornerRadius = new(10),
+            Background = brush("OverlayBackground"),
+            BorderThickness = new(1),
+            BorderBrush = brush("OverlayBorder"),
+            Child = new StackPanel
+            {
+                Spacing = 6,
+                Children =
+                {
+                    new TextBlock { Text = Labels[id].ToUpperInvariant(), FontWeight = FontWeight.SemiBold,
+                        FontSize = 11, Foreground = brush("OverlayTitle"), LetterSpacing = 1 },
+                    text
+                }
+            }
+        };
     }
 
     public void Start(Window main, bool experimentalWayland)
