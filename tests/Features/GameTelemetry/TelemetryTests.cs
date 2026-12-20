@@ -122,6 +122,69 @@ public class TelemetryTests
     }
 
     [Fact]
+    public void ShipCapacityUsesClassAndSurvivesWalkingToATerminal()
+    {
+        var settings = new Settings { Cargo = 13, FilterMode = "advanced", Origin = 1 };
+        var planner = new Planner(settings);
+        planner.SetMarket(SampleMarket.Create());
+        var frame = InGame();
+        frame.Vehicle = new()
+        {
+            State = new()
+            {
+                ClassName = "DRAK_Cutter", Name = "Localized ship",
+                Flight = new() { Instruments = new() { HydrogenFuel = 0.75f } }
+            }
+        };
+        planner.Detect(TelemetrySnapshot.From(frame));
+        Assert.Equal("Localized ship", planner.ShipName);
+        Assert.Equal(4, planner.Active?.Quantity);
+        planner.SetCargo(2);
+        frame.Vehicle.State.Flight.Instruments.HydrogenFuel = 0.5f;
+        planner.Detect(TelemetrySnapshot.From(frame));
+        Assert.Equal(2, planner.Active?.Quantity);
+        frame.Vehicle = null;
+        planner.Detect(TelemetrySnapshot.From(frame));
+        Assert.Null(planner.Telemetry.Vehicle);
+        Assert.Equal(2, planner.Cargo);
+        Assert.Equal(4, planner.Capacity);
+
+        frame.Vehicle = new() { State = new() { ClassName = "DRAK_Cutlass_Red" } };
+        planner.Detect(TelemetrySnapshot.From(frame));
+        Assert.Equal(12, planner.Active?.Quantity);
+        frame.Vehicle.State.ClassName = "DRAK_Cutlass_Steel";
+        planner.Detect(TelemetrySnapshot.From(frame));
+        Assert.Null(planner.Active);
+        frame.Vehicle.State.ClassName = "Unknown";
+        planner.Detect(TelemetrySnapshot.From(frame));
+        Assert.Null(planner.Ship);
+        Assert.Equal(13, planner.Active?.Quantity);
+        Assert.Equal(13, settings.Cargo);
+    }
+
+    [Fact]
+    public void ModuleChoiceBelongsToTheShipClassAndSurvivesDisconnect()
+    {
+        var settings = new Settings { Cargo = 100, ShipModules = { ["RSI_Galaxy"] = "Obsolete" } };
+        var planner = new Planner(settings);
+        var galaxy = new TelemetrySnapshot("Area18", VehicleClass: "RSI_Galaxy");
+        planner.Detect(galaxy);
+        Assert.Null(planner.Module);
+        Assert.Equal(64, planner.Cargo);
+        planner.SelectModule(planner.Ship!.Modules.Single(m => m.Name == "Medical"));
+        Assert.Equal(68, planner.Cargo);
+        planner.Detect(galaxy with { VehicleClass = "AEGS_Retaliator" });
+        Assert.Equal(0, planner.Cargo);
+        planner.SelectModule(planner.Ship!.Modules.Single(m => m.Name == "Front and rear cargo"));
+        Assert.Equal(74, planner.Cargo);
+        planner.Detect(new(Status: "Disconnected"));
+        Assert.Null(planner.Ship);
+        Assert.Equal(100, planner.Cargo);
+        planner.Detect(galaxy with { VehicleClass = "rsi_galaxy" });
+        Assert.Equal(68, planner.Cargo);
+    }
+
+    [Fact]
     public async Task StoppingSessionClearsTheLastSnapshot()
     {
         var session = new TelemetrySession();

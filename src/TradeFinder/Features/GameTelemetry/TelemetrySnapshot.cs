@@ -6,7 +6,7 @@ namespace TradeFinder.Features.GameTelemetry;
 
 internal sealed record TelemetrySnapshot(string? Name = null, string? Id = null, string? SystemName = null,
     string? Hierarchy = null, long? Balance = null, string? Vehicle = null, string? Travel = null, string? Status = null,
-    bool NeedsSetup = false)
+    bool NeedsSetup = false, string? VehicleClass = null, string? VehicleName = null)
 {
     internal record Catalog(Dictionary<string, string> LocationNames, Dictionary<string, string> LocationAliases);
     private static readonly Catalog Names = Load();
@@ -47,7 +47,8 @@ internal sealed record TelemetrySnapshot(string? Name = null, string? Id = null,
         var systemName = system?.EndsWith("SolarSystem", StringComparison.Ordinal) == true
             ? system[..^"SolarSystem".Length] : null;
         var vehicle = frame.Vehicle?.State;
-        var ship = string.IsNullOrWhiteSpace(vehicle?.Name) ? vehicle?.ClassName : vehicle.Name;
+        var vehicleName = string.IsNullOrWhiteSpace(vehicle?.Name) ? vehicle?.ClassName : vehicle.Name;
+        var ship = vehicleName;
         if (vehicle?.Flight?.Instruments is { } fuel)
         {
             ship += $"  ·  H₂ {fuel.HydrogenFuel:P0}";
@@ -60,10 +61,11 @@ internal sealed record TelemetrySnapshot(string? Name = null, string? Id = null,
 
         return new(local == null ? null : Resolve(local), local?.Id, systemName,
             places == null ? null : string.Join(" → ", places.Select(Resolve)),
-            Math.Max(0, actor.UecBalance), ship, travel);
+            Math.Max(0, actor.UecBalance), ship, travel, VehicleClass: vehicle?.ClassName, VehicleName: vehicleName);
     }
 }
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(TelemetrySnapshot.Catalog))]
+[JsonSerializable(typeof(ShipCargo.Catalog), TypeInfoPropertyName = "ShipCatalog")]
 internal partial class TelemetryJson : JsonSerializerContext;

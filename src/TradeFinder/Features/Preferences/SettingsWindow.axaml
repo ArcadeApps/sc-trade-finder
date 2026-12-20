@@ -24,7 +24,8 @@
             </shad:Card>
             <TextBlock Classes="detail" Text="3. Click Save settings and enter the game. Your location will appear in the planner as soon as Star Citizen reports it." />
             <CheckBox x:Name="LiveBalance" Content="Use my live balance as the trade budget" />
-            <TextBlock Classes="detail" Text="While connected, use your full aUEC balance for route estimates. Your manual budget returns when the balance is unavailable. Enter cargo capacity manually." />
+            <TextBlock Classes="detail" Text="While connected, use your full aUEC balance for route estimates. Your manual budget returns when the balance is unavailable." />
+            <TextBlock Classes="detail" Text="The planner fills in cargo capacity for recognized ships. Choose the installed module if prompted. You can edit the SCU value for a partial load." />
           </StackPanel>
         </ScrollViewer>
       </TabItem>

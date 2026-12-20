@@ -74,6 +74,7 @@ public sealed class Settings
     public int Destination { get; set; }
     public string DestinationSystem { get; set; } = "";
     public string DestinationOrbit { get; set; } = "";
+    public Dictionary<string, string> ShipModules { get; set; } = [];
     public decimal Cargo { get; set; } = 120;
     public decimal Budget { get; set; } = 1_000_000;
     public decimal MinRoi { get; set; }

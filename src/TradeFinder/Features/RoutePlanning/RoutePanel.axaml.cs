@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using TradeFinder.Features.GameTelemetry;
 using TradeFinder.Shared;
 
 namespace TradeFinder.Features.RoutePlanning;
@@ -21,7 +22,7 @@ public partial class RoutePanel : UserControl
         settings = planner.Settings;
         InitializeComponent();
         Setup.Click += (_, _) => SetupRequested?.Invoke();
-        Cargo.Value = settings.Cargo;
+        Cargo.Value = planner.Cargo;
         Budget.Value = settings.Budget;
         Roi.Value = settings.MinRoi;
         Automatic.IsChecked = settings.LocationMode == "auto";
@@ -42,7 +43,12 @@ public partial class RoutePanel : UserControl
         ConnectLocation(Systems, Orbits, Terminals, planner.SelectSystem, planner.SelectOrbit, planner.SelectTerminal);
         ConnectLocation(DestinationSystems, DestinationOrbits, DestinationTerminals,
             planner.SelectDestinationSystem, planner.SelectDestinationOrbit, planner.SelectDestination);
-        Cargo.ValueChanged += (_, _) => ChangeSettings(() => settings.Cargo = Cargo.Value ?? 0, keepSelection: true);
+        ShipModule.SelectionChanged += (_, _) =>
+        {
+            if (ShipModule.SelectedItem is CargoModule module) Change(() => planner.SelectModule(module));
+        };
+        ResetCargo.Click += (_, _) => Change(() => planner.SetCargo(planner.Capacity));
+        Cargo.ValueChanged += (_, _) => Change(() => planner.SetCargo(Cargo.Value ?? 0));
         Budget.ValueChanged += (_, _) =>
         {
             if (!planner.LiveBudget) ChangeSettings(() => settings.Budget = Budget.Value ?? 0, keepSelection: true);
@@ -105,6 +111,15 @@ public partial class RoutePanel : UserControl
             Grid.SetColumn(CargoField, simple ? 1 : 0);
             Grid.SetColumn(BudgetField, simple ? 2 : 1);
             DetectedName.Text = planner.Telemetry.Label;
+            ShipRow.IsVisible = planner.Ship != null;
+            ShipLabel.Text = planner.Telemetry.VehicleClass == null ? "LAST SHIP" : "DETECTED SHIP";
+            ShipName.Text = planner.ShipName;
+            ShipModule.IsVisible = planner.Ship is { Modules.Length: > 0 };
+            ShipModule.ItemsSource = planner.Ship?.Modules;
+            ShipModule.SelectedItem = planner.Module;
+            ResetCargo.IsVisible = planner.Cargo != planner.Capacity;
+            ResetCargo.Content = $"Use {planner.Capacity:N0} SCU";
+            if (Cargo.Value != planner.Cargo) Cargo.Value = planner.Cargo;
             BudgetLabel.Text = planner.LiveBudget ? "LIVE BALANCE  ·  aUEC" : "BUDGET  ·  aUEC";
             Budget.IsEnabled = !planner.LiveBudget;
             if (Budget.Value != planner.Budget) Budget.Value = planner.Budget;
@@ -208,6 +223,10 @@ public partial class RoutePanel : UserControl
         if (planner.Origin == null)
             return (planner.BothDirections ? "Choose terminal A" : "Choose a buy terminal",
                 "Select a star system, orbit and terminal to see profitable routes.");
+        if (planner.Cargo == 0)
+            return ("No cargo capacity", ShipModule.IsVisible
+                ? "Select a cargo module or enter the SCU you can carry."
+                : "Enter the SCU you can carry or switch to a ship with cargo space.");
         if (planner.BetweenTerminals && planner.Destination == null)
             return (planner.BothDirections ? "Choose terminal B" : "Choose a sell terminal",
                 "Choose a system, orbit and terminal in the second row to compare commodities.");

@@ -235,7 +235,6 @@ internal sealed class OverlayWindow
 
     public void Update(Planner planner, string source)
     {
-        var s = planner.Settings;
         var telemetry = planner.Telemetry;
         values["route"].Text = planner.Active switch
         {
@@ -246,7 +245,7 @@ internal sealed class OverlayWindow
             _ => "No profitable trades match this route and filters."
         };
         values["location"].Text = telemetry.Overlay;
-        values["cargo"].Text = $"{s.Cargo:N0} SCU available\n{planner.Budget:N0} aUEC {(planner.LiveBudget ? "live balance" : "budget")}";
+        values["cargo"].Text = $"{planner.Cargo:N0} SCU capacity\n{planner.Budget:N0} aUEC {(planner.LiveBudget ? "live balance" : "budget")}";
         values["market"].Text = planner.Book.FetchedAt is { } fetched
             ? $"{source} synced  ·  {Routes.Age(fetched)}\nVerify community prices in game."
             : $"Waiting for {source} prices";
