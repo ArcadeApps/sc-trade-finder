@@ -1,0 +1,21 @@
+pkgname=sc-trade-finder
+pkgver=${CI_COMMIT_TAG#v}
+pkgrel=1
+pkgdesc='Star Citizen cargo trade route planner and overlay'
+arch=('x86_64')
+url="$CI_PROJECT_URL"
+depends=('glibc' 'libgcc' 'libstdc++' 'icu' 'krb5' 'openssl-3' 'zlib'
+         'fontconfig' 'gtk3' 'libice' 'libsm' 'libx11' 'libxcb' 'libxext'
+         'libxcursor' 'libxfixes' 'libxi' 'libxrandr' 'libxkbcommon' 'wayland')
+optdepends=('tesseract-data-eng: screenshot recognition with Tesseract')
+options=('!strip' '!debug')
+source=("$pkgname-linux-x64.tar.gz")
+sha256sums=("$(cut -d' ' -f1 "${source[0]}.sha256")")
+
+package() {
+    install -d "$pkgdir/usr/lib" "$pkgdir/usr/bin"
+    cp -a "$srcdir/$pkgname" "$pkgdir/usr/lib/"
+    ln -s "../lib/$pkgname/TradeFinder" "$pkgdir/usr/bin/$pkgname"
+    install -Dm644 "$startdir/$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
+    install -Dm644 "$startdir/icon.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$pkgname.svg"
+}

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SC Trade Finder
+Comment=Plan Star Citizen cargo trade routes
+Exec=sc-trade-finder --show
+Icon=sc-trade-finder
+Categories=Game;

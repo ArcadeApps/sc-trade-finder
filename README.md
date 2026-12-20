@@ -18,6 +18,18 @@ The app starts in the system tray. Run `./TradeFinder --show` to open the planne
 
 The default Linux backend needs X11 or XWayland, the standard Avalonia desktop libraries, libX11, libX11-xcb, libxcb and libXext. If your desktop only supports Wayland, [enable native Wayland](#experimental-native-wayland) before the first launch.
 
+### Arch Linux x86_64
+
+Download the `.pkg.tar.zst` file and its `.sha256` checksum from the same GitLab release. In the download directory, replace `1.2.3` with the release version and run these commands.
+
+```sh
+package=sc-trade-finder-1.2.3-1-x86_64.pkg.tar.zst
+sha256sum -c "$package.sha256" && sudo pacman -U "$package"
+sc-trade-finder --show
+```
+
+You can also open **SC Trade Finder** from the application menu.
+
 ### Run from source
 
 Install the .NET 10 SDK on Windows or Linux, then run this command from the repository root.
@@ -359,7 +371,7 @@ tar -xzf sc-trade-finder-linux-x64.tar.gz
 ./sc-trade-finder/TradeFinder --show
 ```
 
-To publish a release, push a new tag matching `vMAJOR.MINOR.PATCH`, such as `v1.2.3`. Once the same checks pass, the `release` job uploads both files to the GitLab package registry and links them on the project's Releases page. Both jobs use a Linux x64 Docker runner tagged `docker`. The release job uses the built-in CI job token.
+To publish a release, push a new tag matching `vMAJOR.MINOR.PATCH`, such as `v1.2.3`. Once the same checks pass, the `archlinux` job verifies the archive and repackages it for [Arch Linux](#arch-linux-x86_64). The `release` job verifies both checksums, uploads the archive, Arch package and their checksums to the GitLab package registry and links all four files on the project's Releases page. All jobs use a Linux x64 Docker runner tagged `docker`. The release job uses the built-in CI job token.
 
 ---
 
