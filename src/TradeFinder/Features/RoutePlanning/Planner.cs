@@ -11,6 +11,11 @@ internal sealed class Planner(Settings settings)
     public TelemetrySnapshot Telemetry { get; private set; } = new(Status: "Waiting for telemetry");
     public bool LiveBudget => settings.UseLiveBalance && Telemetry.Balance.HasValue;
     public decimal Budget => LiveBudget ? Telemetry.Balance!.Value : settings.Budget;
+    public ShipCargo? Ship { get; private set; }
+    public string? ShipName { get; private set; }
+    public CargoModule? Module { get; private set; }
+    public decimal Capacity => Module?.Capacity ?? Ship?.Capacity ?? settings.Cargo;
+    public decimal Cargo => cargoOverride ?? Capacity;
     public bool Simple => settings.FilterMode == "simple";
     public bool Automatic => Simple || settings.LocationMode == "auto";
     public bool BetweenTerminals => !Simple && settings.BetweenTerminals;
@@ -22,6 +27,7 @@ internal sealed class Planner(Settings settings)
     public Terminal? Destination { get; private set; }
     public Route[] Ranked { get; private set; } = [];
     public Route? Active { get; private set; }
+    private decimal? cargoOverride;
     private int automaticId;
     private (string, (int, int, int))? selectedRoute;
 
@@ -62,10 +68,42 @@ internal sealed class Planner(Settings settings)
     {
         var moved = Telemetry.Name != snapshot.Name || Telemetry.SystemName != snapshot.SystemName;
         var budget = Budget;
+        var cargo = Cargo;
+        DetectShip(snapshot);
         if (moved) automaticId = 0;
         Telemetry = snapshot;
         if (moved && Automatic) Calculate();
-        else if (budget != Budget) Calculate(true);
+        else if (budget != Budget || cargo != Cargo) Calculate(true);
+    }
+
+    private void DetectShip(TelemetrySnapshot snapshot)
+    {
+        // A player on foot at a terminal still plans for the ship they just left.
+        if (snapshot.Status == null && snapshot.VehicleClass == null) return;
+        var ship = ShipCargo.Find(snapshot.VehicleClass);
+        ShipName = ship == null ? null : snapshot.VehicleName ?? ship.ClassName;
+        if (Ship == ship) return;
+
+        Ship = ship;
+        cargoOverride = null;
+        var saved = ship == null ? null : settings.ShipModules.GetValueOrDefault(ship.ClassName);
+        Module = ship?.Modules.FirstOrDefault(m => m.Name == saved);
+    }
+
+    public void SelectModule(CargoModule module)
+    {
+        if (Ship == null || !Ship.Modules.Contains(module)) return;
+        settings.ShipModules[Ship.ClassName] = module.Name;
+        Module = module;
+        cargoOverride = null;
+        Calculate(true);
+    }
+
+    public void SetCargo(decimal value)
+    {
+        if (Ship == null) settings.Cargo = value;
+        else cargoOverride = value == Capacity ? null : value;
+        Calculate(true);
     }
 
     public void SelectSystem(string system)
@@ -122,14 +160,14 @@ internal sealed class Planner(Settings settings)
     private Route[] FindRoutes()
     {
         if (Simple)
-            return Book.Rank(settings, Budget, Choices.Select(t => t.Id), true);
+            return Book.Rank(settings, Cargo, Budget, Choices.Select(t => t.Id), true);
         if (Origin == null) return [];
         if (!BetweenTerminals)
-            return Book.Rank(settings, Budget, [Origin.Id], settings.SameSystem, settings.MinRoi);
+            return Book.Rank(settings, Cargo, Budget, [Origin.Id], settings.SameSystem, settings.MinRoi);
         if (Destination == null || Origin.Id == Destination.Id) return [];
 
         int[] pair = [Origin.Id, Destination.Id];
-        return Book.Rank(settings, Budget, BothDirections ? pair : [Origin.Id],
+        return Book.Rank(settings, Cargo, Budget, BothDirections ? pair : [Origin.Id],
             false, settings.MinRoi, BothDirections ? pair : [Destination.Id]);
     }
 

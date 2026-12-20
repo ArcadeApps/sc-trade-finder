@@ -75,7 +75,7 @@ internal sealed class MarketBook
             t.Matches(telemetry.Name)).Select(t => e.Locations[t.Id]))
         .DistinctBy(t => t.Id).OrderBy(t => t.Name).ToArray();
 
-    public Route[] Rank(Settings settings, decimal budget, IEnumerable<int> origins, bool sameSystem,
+    public Route[] Rank(Settings settings, decimal cargo, decimal budget, IEnumerable<int> origins, bool sameSystem,
         decimal roi = 0, int[]? destinations = null)
     {
         var ids = origins.ToHashSet();
@@ -87,7 +87,7 @@ internal sealed class MarketBook
             var targets = destinations == null ? null :
                 entry.Locations.Where(p => destinations.Contains(p.Value.Id)).Select(p => p.Key);
             foreach (var route in Routes.Candidates(provider.Data, settings.Reports(provider.Id), native,
-                settings.Cargo, budget, sameSystem, roi, targets))
+                cargo, budget, sameSystem, roi, targets))
                 routes.Add(route with
                 {
                     Origin = entry.Locations[route.Origin.Id],

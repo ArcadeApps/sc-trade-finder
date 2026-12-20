@@ -106,7 +106,8 @@ public partial class MainWindow : ShadUI.Window
         {
             planner.Detect(snapshot);
             if (snapshot.Name != previous.Name || snapshot.SystemName != previous.SystemName ||
-                snapshot.Balance != previous.Balance || snapshot.Status != previous.Status)
+                snapshot.Balance != previous.Balance || snapshot.Status != previous.Status ||
+                snapshot.VehicleClass != previous.VehicleClass || snapshot.VehicleName != previous.VehicleName)
             {
                 RenderPlanner();
                 return;

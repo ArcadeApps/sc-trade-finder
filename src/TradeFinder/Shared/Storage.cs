@@ -59,6 +59,7 @@ internal sealed class Storage(string directory)
         settings.PluginOptions ??= [];
         settings.OtherSources ??= [];
         settings.TelemetryProfile ??= "";
+        settings.ShipModules ??= [];
         settings.Overlay = (settings.Overlay ?? new()).Normalize();
         settings.Observations ??= [];
         settings.Colors ??= [];
