@@ -87,8 +87,13 @@ public partial class MainWindow : ShadUI.Window
 
     private void Save()
     {
-        try { storage.Save(settings); }
-        catch (Exception ex) { Notify($"Changes are active for this session only. {ex.Message}"); }
+        if (TrySave() is { } warning) Notify(warning);
+    }
+
+    private string? TrySave()
+    {
+        try { storage.Save(settings); return null; }
+        catch (Exception ex) { return $"Changes are active for this session only. {ex.Message}"; }
     }
 
     private void Connect()
@@ -170,9 +175,18 @@ public partial class MainWindow : ShadUI.Window
 
     private async Task ShowSettings(bool showPlugins = false)
     {
-        var dialog = new SettingsWindow(settings, Overlay.NativeWayland, storage, markets.Plugins);
+        var dialog = new SettingsWindow(settings, Overlay.NativeWayland, storage, markets.Plugins)
+        {
+            SaveRequested = ApplySettings
+        };
         if (showPlugins) dialog.ShowPlugins();
-        if (!await dialog.ShowDialog<bool>(this)) return;
+        Overlay.SetSettingsOpen(true);
+        try { await dialog.ShowDialog(this); }
+        finally { Overlay.SetSettingsOpen(false); }
+    }
+
+    private string? ApplySettings(SettingsWindow dialog)
+    {
         var previous = (settings.TelemetryProfile, settings.SessionPassphrase);
         var oldSources = settings.ActiveIds;
         dialog.ApplyTo(settings);
@@ -184,12 +198,13 @@ public partial class MainWindow : ShadUI.Window
         }
         else planner.Calculate(keepSelection: true);
         SettingsWindow.ApplyFonts(settings);
-        Save();
+        var warning = TrySave();
         Overlay.Apply(settings.Overlay);
         if (!telemetry.Started || previous != (settings.TelemetryProfile, settings.SessionPassphrase)) Connect();
         RenderPlanner();
         if (switched || dialog.ConfigurationChanged)
-            await RefreshMarket(restart: true);
+            _ = RefreshMarket(restart: true);
+        return warning;
     }
 
     private async void OpenImport(object? sender, RoutedEventArgs e)

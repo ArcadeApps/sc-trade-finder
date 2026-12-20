@@ -50,6 +50,20 @@ public class OverlayTests
     }
 
     [Fact]
+    public void FreePositionScalesWithAvailableSpaceAndClampsAtEveryEdge()
+    {
+        var widget = new Widget(true, "TopRight").MoveTo(new(125, 300), new(800, 600), new(300, 200));
+        Assert.Equal(new Point(125, 300), widget.Position(new(800, 600), new(300, 200)));
+        Assert.Equal(new Point(350, 600), widget.Position(new(1600, 900), new(200, 100)));
+        Assert.Equal(default(Point), widget.Position(new(100, 100), new(300, 200)));
+
+        var edge = (widget with { X = -10, Y = 130 }).Normalize("TopRight");
+        Assert.Equal(new Point(0, 400), edge.Position(new(800, 600), new(300, 200)));
+        Assert.Equal(new Point(0, 0), edge.MoveTo(new(30, 30), new(100, 100), new(100, 150))
+            .Position(new(800, 600), new(300, 200)));
+    }
+
+    [Fact]
     public void WidgetAnchorsUseSignedCenterOffsetsAndClampToDisplay()
     {
         Assert.Equal(9, Widget.Anchors.Length);

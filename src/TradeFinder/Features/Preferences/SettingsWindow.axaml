@@ -50,6 +50,7 @@
             <WrapPanel>
               <CheckBox x:Name="Enabled" Content="Enable overlay" Margin="0,0,24,0" />
               <CheckBox x:Name="PassThrough" Content="Click-through" />
+              <CheckBox x:Name="AvoidOverlap" Content="Avoid overlapping widgets" Margin="24,0,0,0" />
             </WrapPanel>
             <Grid ColumnDefinitions="2*,*" ColumnSpacing="12">
               <StackPanel Spacing="6">
@@ -61,9 +62,11 @@
                 <NumericUpDown x:Name="Alpha" Minimum="20" Maximum="100" Increment="5" />
               </StackPanel>
             </Grid>
-            <Viewbox Height="208" Stretch="Uniform">
+            <TextBlock Classes="detail" Text="Drag to move a widget, or choose an anchor below. Hold Shift when dropping to allow overlap." />
+            <Viewbox Height="248" Stretch="Uniform">
               <Canvas x:Name="Preview" Background="#211E30" />
             </Viewbox>
+            <TextBlock x:Name="OverlapWarning" Classes="detail" Foreground="#F6C781" IsVisible="False" />
             <Grid ColumnDefinitions="1.25*,Auto,*" ColumnSpacing="12">
               <ComboBox x:Name="Widgets" />
               <CheckBox x:Name="ShowWidget" Grid.Column="1" Content="Visible" />
@@ -71,15 +74,35 @@
             </Grid>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
               <StackPanel Spacing="6">
-                <TextBlock Classes="label" Text="HORIZONTAL MARGIN  ·  PX" />
-                <NumericUpDown x:Name="OffsetX" Maximum="10000" />
+                <TextBlock x:Name="LabelX" Classes="label" />
+                <NumericUpDown x:Name="OffsetX" Maximum="10000" FormatString="0.##" />
               </StackPanel>
               <StackPanel Grid.Column="1" Spacing="6">
-                <TextBlock Classes="label" Text="VERTICAL MARGIN  ·  PX" />
-                <NumericUpDown x:Name="OffsetY" Maximum="10000" />
+                <TextBlock x:Name="LabelY" Classes="label" />
+                <NumericUpDown x:Name="OffsetY" Maximum="10000" FormatString="0.##" />
               </StackPanel>
             </Grid>
-            <TextBlock x:Name="OverlayHelp" Classes="detail" Text="Ctrl+Shift+Space toggles visibility. Ctrl+Shift+X toggles click-through. When click-through is off, the whole screen captures input. Double-click to restore it." />
+            <Grid x:Name="FreeMargins" ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="12">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="LEFT MARGIN  ·  PX" />
+                <NumericUpDown x:Name="LeftMargin" Minimum="0" FormatString="0" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Classes="label" Text="RIGHT MARGIN  ·  PX" />
+                <NumericUpDown x:Name="RightMargin" Minimum="0" FormatString="0" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="6">
+                <TextBlock Classes="label" Text="TOP MARGIN  ·  PX" />
+                <NumericUpDown x:Name="TopMargin" Minimum="0" FormatString="0" />
+              </StackPanel>
+              <StackPanel Grid.Column="3" Spacing="6">
+                <TextBlock Classes="label" Text="BOTTOM MARGIN  ·  PX" />
+                <NumericUpDown x:Name="BottomMargin" Minimum="0" FormatString="0" />
+              </StackPanel>
+              <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Classes="detail"
+                         Text="Edited margins stay fixed and appear in bold. Edit a percentage to release that axis, or drag to release both." />
+            </Grid>
+            <TextBlock x:Name="OverlayHelp" Classes="detail" Text="Ctrl+Shift+Space toggles visibility. Ctrl+Shift+X toggles click-through. Clicks pass through while Settings is open. If click-through is off when you close Settings, the overlay captures input across the screen. Double-click to restore click-through." />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -107,8 +130,10 @@
     </TabControl>
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
       <TextBlock Classes="detail" x:Name="Error" Foreground="#F6C781" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Classes="Outline" Content="Cancel" Click="Cancel" />
-      <Button Grid.Column="2" Classes="Primary" Content="Save settings" Click="Save" />
+      <TextBlock Classes="detail" x:Name="Saved" Foreground="{StaticResource Gain}" VerticalAlignment="Center"
+                 Text="Settings saved" IsVisible="False" />
+      <Button Grid.Column="1" x:Name="CloseButton" Classes="Outline" Content="Close" Click="CloseSettings" />
+      <Button Grid.Column="2" x:Name="SaveButton" Classes="Primary" Content="Save settings" Click="Save" />
     </Grid>
   </Grid>
 </shad:Window>

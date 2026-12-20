@@ -40,6 +40,8 @@ Choose **Quit SC Trade Finder** in the tray menu to exit. If your desktop has no
 
 Click **Compact** to shrink the planner. In **Settings → Appearance**, you can adjust text sizes for the planner, headings, details and profit figure.
 
+Click **Save settings** to apply changes and keep editing on the same tab. **Close** discards edits made since the last save.
+
 ### Choose where to buy and sell
 
 In **Advanced** mode, choose a star system, orbit and buy terminal. Look under the parent planet for Lagrange points. You can set a minimum ROI and clear **Same system only** to include other systems.
@@ -132,7 +134,17 @@ The app reads the [Game Telemetry API](https://developers.robertsspaceindustries
 
 Open **Settings → Overlay** to choose a monitor, adjust opacity and change how the widgets handle clicks. If you disconnect that monitor, the overlay moves to the primary display.
 
-Select the trade, location, cargo or market widget in the preview or list. Pick one of nine anchors and set pixel margins. For a centered widget, use positive or negative offsets along the centered axis.
+Drag a widget in the preview to place it freely. At 0% the widget touches the left or top edge, at 50% it's centered, and at 100% it touches the right or bottom edge. Percentage positions adapt to changes in monitor size and widget content.
+
+In **Free** mode, enter a pixel margin to keep the widget a fixed distance from that edge. Fixed margins appear in bold. You can combine a horizontal margin with a vertical percentage, or vice versa. Edit a percentage to clear the fixed margin on that axis, or drag the widget to return both axes to percentages.
+
+You can also select a widget in the list, pick one of nine anchors and set pixel margins. For a centered widget, use positive or negative offsets along the centered axis. Click **Save settings** to apply your layout.
+
+**Avoid overlapping widgets** is on by default. Widgets sharing an anchor stack with an 8 px gap when they collide. Top anchors stack downward, bottom anchors upward, and center anchors around the center. If different anchors overlap, the preview highlights both in amber so you can adjust their margins.
+
+Anchored widgets take priority. Drop a free widget over another widget to place it in the nearest open space. **Save settings** keeps the position where the widget landed in the preview. Hold **Shift** as you drop it to allow overlap until you move it again. Turn off **Avoid overlapping widgets** to use all positions as entered.
+
+The preview reserves space for typical widget content. The live overlay measures the text and adjusts spacing as it changes. Your saved margins and percentages stay the same, so widgets can return to their preferred positions when space opens up.
 
 ### Shortcuts and clicks
 
@@ -143,7 +155,7 @@ On Windows, X11 and XWayland, you can use the tray menu or these shortcuts.
 | `Ctrl+Shift+Space` | Show or hide the overlay while it's enabled. |
 | `Ctrl+Shift+X` | Toggle click-through until you save settings or restart the app. |
 
-By default, clicks pass through the overlay to the game. Turn click-through off to interact with widgets on Windows. On X11, the overlay can then capture clicks anywhere on the monitor. Double-click a widget to restore click-through.
+By default, clicks pass through the overlay to the game. Turn click-through off to interact with widgets on Windows. On X11, clicks always pass through while Settings is open. Once you close Settings, disabling click-through allows the overlay to capture clicks anywhere on the monitor. Double-click a widget to restore click-through.
 
 ### If the game covers the overlay
 

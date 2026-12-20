@@ -9,6 +9,7 @@ namespace TradeFinder.Features.Overlay;
 
 internal sealed class OverlayWindow
 {
+    internal const double WidgetWidth = 308;
     internal static readonly Dictionary<string, string> Labels = new()
     {
         ["route"] = "Selected trade route",
@@ -29,6 +30,7 @@ internal sealed class OverlayWindow
     public bool NativeWayland { get; private set; }
     private bool visible = true;
     private bool clickThrough;
+    private bool settingsOpen;
     internal bool ShouldShow => visible && layout.Enabled && layout.Widgets.Values.Any(w => w.Enabled);
 
     public OverlayWindow(OverlaySettings settings, Action<string> notify)
@@ -44,7 +46,7 @@ internal sealed class OverlayWindow
             {
                 Tag = id,
                 Padding = new(16, 12),
-                Width = 308,
+                Width = WidgetWidth,
                 CornerRadius = new(10),
                 Background = Brush.Parse("#13131F"),
                 BorderThickness = new(1),
@@ -60,7 +62,7 @@ internal sealed class OverlayWindow
                     }
                 }
             };
-            widget.SizeChanged += (_, _) => Place(widget);
+            widget.SizeChanged += (_, _) => { if (x11 != null) ArrangeWidgets(); };
             canvas.Children.Add(widget);
         }
         canvas.SizeChanged += (_, _) => ArrangeWidgets();
@@ -110,7 +112,19 @@ internal sealed class OverlayWindow
     {
         clickThrough = !clickThrough;
         if (windows != null) Display();
-        else if (window != null) x11?.Input(clickThrough);
+        else UpdateX11Input();
+    }
+
+    public void SetSettingsOpen(bool open)
+    {
+        settingsOpen = open;
+        UpdateX11Input();
+    }
+
+    private void UpdateX11Input()
+    {
+        // The full-screen X11 input surface would otherwise block the settings dialog.
+        if (window != null) x11?.Input(settingsOpen || clickThrough);
     }
 
     public void Apply(OverlaySettings settings)
@@ -160,8 +174,8 @@ internal sealed class OverlayWindow
         if (NativeWayland)
         {
             wayland?.Dispose();
-            wayland = new(notify);
-            wayland.Show(screen, canvas.Children, layout);
+            wayland = new(notify, screen, layout);
+            wayland.Show(canvas.Children);
             return;
         }
         if (x11 == null) return;
@@ -192,7 +206,7 @@ internal sealed class OverlayWindow
         window.Height = bounds.Height / screen.Scaling;
         window.Position = bounds.Position;
         ArrangeWidgets();
-        x11.Input(clickThrough);
+        UpdateX11Input();
         if (!window.IsVisible) window.Show();
         window.Position = bounds.Position;
         x11.Raise();
@@ -210,19 +224,26 @@ internal sealed class OverlayWindow
         return size;
     }
 
-    private void ArrangeWidgets()
+    internal static Dictionary<Control, (PixelSize Size, Point Position)> LayoutWidgets(
+        IEnumerable<Control> controls, double scale, Size screen, OverlaySettings layout)
     {
-        foreach (var control in canvas.Children) Place(control);
+        var pixels = controls.ToDictionary(c => c, c => LayoutWidget(c, scale));
+        var sizes = pixels.Keys.ToDictionary(c => (string)c.Tag!, c => c.Bounds.Size);
+        var placed = OverlayLayout.Arrange(layout, screen, sizes);
+        return pixels.ToDictionary(p => p.Key, p => (p.Value, placed[(string)p.Key.Tag!].Position));
     }
 
-    private void Place(Control control)
+    private void ArrangeWidgets()
     {
-        var widget = layout.Widgets[(string)control.Tag!];
-        control.IsVisible = widget.Enabled;
-        control.Opacity = layout.Opacity / 100;
-        var point = widget.Position(canvas.Bounds.Size, control.Bounds.Size);
-        Canvas.SetLeft(control, point.X);
-        Canvas.SetTop(control, point.Y);
+        var sizes = canvas.Children.ToDictionary(c => (string)c.Tag!, c => c.Bounds.Size);
+        var placed = OverlayLayout.Arrange(layout, canvas.Bounds.Size, sizes);
+        foreach (var control in canvas.Children)
+        {
+            control.IsVisible = placed.TryGetValue((string)control.Tag!, out var rect);
+            control.Opacity = layout.Opacity / 100;
+            Canvas.SetLeft(control, rect.X);
+            Canvas.SetTop(control, rect.Y);
+        }
     }
 
     public void Update(Planner planner, string source)

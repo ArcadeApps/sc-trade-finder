@@ -13,7 +13,7 @@ namespace TradeFinder.Features.Overlay;
 
 // Avalonia owns the planner's Wayland connection. Layer surfaces need their own
 // role from creation, so render the same widget controls on a separate connection.
-internal sealed class WaylandOverlay(Action<string> notify) : WlRegistry.Listener, IDisposable
+internal sealed class WaylandOverlay(Action<string> notify, Screen screen, OverlaySettings layout) : WlRegistry.Listener, IDisposable
 {
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly List<Layer> layers = [];
@@ -23,7 +23,9 @@ internal sealed class WaylandOverlay(Action<string> notify) : WlRegistry.Listene
     private WlShm? shm;
     private ZwlrLayerShellV1? shell;
 
-    public void Show(Screen screen, IEnumerable<Control> widgets, OverlaySettings layout)
+    private readonly Size screenSize = screen.Bounds.Size.ToSize(screen.Scaling);
+
+    public void Show(IEnumerable<Control> widgets)
     {
         try
         {
@@ -36,16 +38,17 @@ internal sealed class WaylandOverlay(Action<string> notify) : WlRegistry.Listene
                 throw new NotSupportedException("This compositor does not support Wayland layer-shell.");
 
             var output = outputs.GetValueOrDefault(OverlayWindow.ScreenId(screen));
-            var size = new Size(screen.Bounds.Width / screen.Scaling, screen.Bounds.Height / screen.Scaling);
+
             var scale = (int)Math.Ceiling(screen.Scaling);
-            foreach (var control in widgets)
+            var visible = widgets.Where(c => layout.Widgets[(string)c.Tag!].Enabled).ToArray();
+            foreach (var control in visible)
             {
-                var widget = layout.Widgets[(string)control.Tag!];
-                if (!widget.Enabled) continue;
                 control.IsVisible = true;
                 control.Opacity = layout.Opacity / 100;
-                layers.Add(new Layer(compositor, shell, shm, output, control, widget, size, scale));
             }
+            var placed = OverlayWindow.LayoutWidgets(visible, 1, screenSize, layout);
+            foreach (var control in visible)
+                layers.Add(new Layer(compositor, shell, shm, output, control, placed[control], scale));
             display.Flush();
             timer.Tick += Dispatch;
             timer.Start();
@@ -103,7 +106,8 @@ internal sealed class WaylandOverlay(Action<string> notify) : WlRegistry.Listene
     {
         try
         {
-            foreach (var layer in layers) layer.Draw();
+            var placed = OverlayWindow.LayoutWidgets(layers.Select(l => l.Control), 1, screenSize, layout);
+            foreach (var layer in layers) layer.Draw(placed[layer.Control]);
             display?.Flush();
         }
         catch (Exception ex) { Fail(ex); }
@@ -129,20 +133,18 @@ internal sealed class WaylandOverlay(Action<string> notify) : WlRegistry.Listene
         private readonly WlShm shm;
         private readonly WlSurface surface;
         private readonly ZwlrLayerSurfaceV1 layer;
-        private readonly Control control;
-        private readonly Widget widget;
-        private readonly Size screen;
+        public Control Control { get; }
+        private (PixelSize Size, Point Position) placement;
         private readonly int scale;
         private bool configured;
         public bool NeedsDraw { get; private set; }
 
         public Layer(WlCompositor compositor, ZwlrLayerShellV1 shell, WlShm shm, WlOutput? output,
-            Control control, Widget widget, Size screen, int scale)
+            Control control, (PixelSize Size, Point Position) placement, int scale)
         {
             this.shm = shm;
-            this.control = control;
-            this.widget = widget;
-            this.screen = screen;
+            Control = control;
+            this.placement = placement;
             this.scale = scale;
             surface = compositor.CreateSurface();
             layer = shell.GetLayerSurface(surface, output, ZwlrLayerShellV1.LayerEnum.Overlay, "sc-trade-finder", this);
@@ -172,20 +174,20 @@ internal sealed class WaylandOverlay(Action<string> notify) : WlRegistry.Listene
 
         private PixelSize Layout()
         {
-            var size = OverlayWindow.LayoutWidget(control, 1);
-            var point = widget.Position(screen, control.Bounds.Size);
+            var (size, point) = placement;
             layer.SetMargin((int)Math.Round(point.Y), 0, 0, (int)Math.Round(point.X));
             layer.SetSize((uint)size.Width, (uint)size.Height);
             return new(size.Width * scale, size.Height * scale);
         }
 
-        public void Draw()
+        public void Draw((PixelSize Size, Point Position)? updated = null)
         {
+            if (updated.HasValue) placement = updated.Value;
             if (!configured) return;
             NeedsDraw = false;
             var size = Layout();
             using var bitmap = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
-            bitmap.Render(control);
+            bitmap.Render(Control);
             int stride = checked(size.Width * 4), length = checked(stride * size.Height);
             // Each commit gets fresh shared storage. The compositor keeps its own
             // reference to the file descriptor until it finishes using the pixels.
