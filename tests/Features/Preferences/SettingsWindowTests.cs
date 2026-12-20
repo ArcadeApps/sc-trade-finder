@@ -1,9 +1,13 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using TradeFinder.Features.Overlay;
 using TradeFinder.Features.Preferences;
 using TradeFinder.Shared;
@@ -379,6 +383,143 @@ public class SettingsWindowTests : IDisposable
         native.Close();
         Assert.False(saved.ExperimentalWayland);
         Assert.False(saved.Overlay.ClickThrough);
+    }
+
+    private static SettingsWindow OpenAppearance(MainWindow window)
+    {
+        window.Plan.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
+        dialog.FindControl<TabControl>("Tabs")!.SelectedIndex = 3;
+        dialog.UpdateLayout();
+        return dialog;
+    }
+
+    private static void SaveAppearance(SettingsWindow dialog)
+    {
+        dialog.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static Dictionary<string, ColorPicker> Pickers(SettingsWindow dialog) =>
+        dialog.GetVisualDescendants().OfType<ColorPicker>().ToDictionary(p => AutomationProperties.GetName(p)!);
+
+    [AvaloniaFact]
+    public void ColorsApplyOnSaveAndResetIndependentlyOfTextSize()
+    {
+        var storage = new Storage(temp.FullName);
+        var settings = new Settings { FontScales = { ["body"] = 110 } };
+        var window = new MainWindow(storage, (settings, SampleMarket.Create(), null));
+        window.Show();
+        var dialog = OpenAppearance(window);
+        var profit = window.Plan.FindControl<TextBlock>("Profit")!;
+        var pickers = Pickers(dialog);
+        var gain = pickers["Profit and success messages"];
+        Assert.False(gain.IsAlphaEnabled);
+
+        gain.Color = Colors.Gold;
+        pickers["Window background"].Color = Colors.DarkSlateBlue;
+        pickers["Primary buttons and controls"].Color = Colors.Navy;
+        pickers["Route highlights"].Color = Colors.Cyan;
+        Assert.Empty(settings.Colors);
+        Assert.Equal(Color.Parse("#64E2B1"), ((ISolidColorBrush)profit.Foreground!).Color);
+
+        SaveAppearance(dialog);
+        Assert.Equal(Colors.Gold, ((ISolidColorBrush)profit.Foreground!).Color);
+        Assert.Equal(Colors.Cyan, ((ISolidColorBrush)window.Plan.FindControl<TextBlock>("Rank")!.Foreground!).Color);
+        Assert.Equal(Colors.DarkSlateBlue, ((ISolidColorBrush)window.Background!).Color);
+        var importLabel = window.FindControl<Button>("Import")!.GetVisualDescendants()
+            .OfType<TextBlock>().Single(x => x.Text == "Import screenshot");
+        Assert.Equal(Colors.White, ((ISolidColorBrush)importLabel.Foreground!).Color);
+        Assert.Equal(Colors.Navy, ((ISolidColorBrush)window.FindControl<Button>("Import")!.Background!).Color);
+        var saved = storage.Load().Settings;
+        Assert.Equal("#FFD700", saved.Colors["ProfitColor"]);
+
+        var save = dialog.FindControl<Button>("SaveButton")!;
+        Assert.Equal(Colors.Navy, ((ISolidColorBrush)save.Background!).Color);
+        Assert.Equal(Colors.White, ((ISolidColorBrush)save.Foreground!).Color);
+        dialog.FindControl<Button>("ResetColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(Color.Parse("#64E2B1"), gain.Color);
+        Assert.Equal(Colors.Gold, ((ISolidColorBrush)profit.Foreground!).Color);
+        SaveAppearance(dialog);
+        Assert.Equal(Color.Parse("#64E2B1"), ((ISolidColorBrush)profit.Foreground!).Color);
+        Assert.Equal(110, settings.Scale("body"));
+        dialog.Close();
+        window.Stop();
+        window.Close();
+
+        storage.Save(saved);
+        var reopened = new MainWindow(storage);
+        reopened.Show();
+        var restoredProfit = reopened.Plan.FindControl<TextBlock>("Profit")!;
+        Assert.Equal(Colors.Gold, ((ISolidColorBrush)restoredProfit.Foreground!).Color);
+        reopened.Stop();
+        reopened.Close();
+    }
+
+    [AvaloniaFact]
+    public void OverlayColorsPreviewLocallyAndSaveAndResetSeparately()
+    {
+        var storage = new Storage(temp.FullName);
+        storage.Save(new Settings { Colors = { ["HighlightColor"] = "#00FFFF" } });
+        var window = new MainWindow(storage);
+        window.Show();
+        var dialog = OpenAppearance(window);
+        var pickers = Pickers(dialog);
+        var sample = dialog.FindControl<ContentControl>("OverlaySample")!;
+        Assert.Equal(0.9, sample.Opacity);
+        var widget = Assert.IsType<Border>(sample.Content);
+        var lines = Assert.IsType<StackPanel>(widget.Child).Children.Cast<TextBlock>().ToArray();
+        var title = (ISolidColorBrush)Application.Current!.Resources["OverlayTitle"]!;
+        Assert.Equal(Colors.Cyan, title.Color);
+        Assert.Equal(Colors.Cyan, pickers["Widget titles"].Color);
+
+        pickers["Widget titles"].Color = Colors.Gold;
+        pickers["Widget text"].Color = Colors.Coral;
+        pickers["Widget background"].Color = Colors.Navy;
+        pickers["Widget border"].Color = Colors.Teal;
+        dialog.FindControl<NumericUpDown>("Alpha")!.Value = 65;
+        Assert.Equal(0.65, sample.Opacity);
+        Assert.Equal(Colors.Gold, ((ISolidColorBrush)lines[0].Foreground!).Color);
+        Assert.Equal(Colors.Coral, ((ISolidColorBrush)lines[1].Foreground!).Color);
+        Assert.Equal(Colors.Navy, ((ISolidColorBrush)widget.Background!).Color);
+        Assert.Equal(Colors.Teal, ((ISolidColorBrush)widget.BorderBrush!).Color);
+        Assert.Equal(Colors.Cyan, title.Color);
+
+        SaveAppearance(dialog);
+        Assert.Equal(Colors.Gold, title.Color);
+        var saved = storage.Load().Settings.Colors;
+        Assert.Equal("#00FFFF", saved["HighlightColor"]);
+        Assert.Equal("#FFD700", saved["OverlayTitleColor"]);
+        Assert.Equal("#FF7F50", saved["OverlayTextColor"]);
+        Assert.Equal("#000080", saved["OverlayBackgroundColor"]);
+        Assert.Equal("#008080", saved["OverlayBorderColor"]);
+
+        dialog.FindControl<Button>("ResetOverlayColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(Colors.Cyan, pickers["Route highlights"].Color);
+        Assert.Equal(Color.Parse("#BDA6FF"), pickers["Widget titles"].Color);
+        Assert.Equal(Colors.White, pickers["Widget text"].Color);
+        Assert.Equal(Colors.White, ((ISolidColorBrush)lines[1].Foreground!).Color);
+        Assert.Equal(Colors.Gold, title.Color);
+        pickers["Widget titles"].Color = Colors.Orange;
+        dialog.FindControl<Button>("ResetColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(Colors.Orange, pickers["Widget titles"].Color);
+        dialog.Close();
+        Assert.Equal(Colors.Gold, title.Color);
+        window.Stop();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void InvalidSavedColorsFallBackIndividually()
+    {
+        var settings = new Settings { Colors = { ["DetailColor"] = "#00000000", ["HeadingColor"] = "unknown",
+            ["ProfitColor"] = "#abcdef" } };
+        var dialog = new SettingsWindow(settings);
+        dialog.ApplyTo(settings);
+        Assert.Equal("#AAAABC", settings.Colors["DetailColor"]);
+        Assert.Equal("#E5E5E5", settings.Colors["HeadingColor"]);
+        Assert.Equal("#ABCDEF", settings.Colors["ProfitColor"]);
+        dialog.Close();
     }
 
     [Theory]

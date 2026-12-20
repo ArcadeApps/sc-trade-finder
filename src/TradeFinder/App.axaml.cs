@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using TradeFinder.Features.Preferences;
 using TradeFinder.Shell;
 
 namespace TradeFinder;
@@ -12,7 +13,11 @@ public partial class App : Application
 {
     internal Func<MainWindow> CreateWindow { get; init; } = () => new MainWindow();
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        SettingsWindow.ApplyColors([]);
+    }
 
     // A session bus can exist without a desktop panel to receive the tray icon.
     private static async Task<bool> HasTray(TrayIcon tray)

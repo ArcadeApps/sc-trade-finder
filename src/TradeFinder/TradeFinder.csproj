@@ -22,6 +22,7 @@
     <PackageReference Include="Google.Protobuf" Version="3.34.1" />
     <PackageReference Include="Grpc.Tools" Version="2.80.0" PrivateAssets="all" />
     <Protobuf Include="Features/GameTelemetry/telemetry.proto" GrpcServices="Client" Access="Internal" />
+    <EmbeddedResource Include="Features/GameTelemetry/ship-cargo.json" />
     <EmbeddedResource Include="Features/GameTelemetry/location-names.json" />
     <InternalsVisibleTo Include="TradeFinder.Tests" />
   </ItemGroup>

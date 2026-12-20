@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -11,7 +10,6 @@ namespace TradeFinder.Features.Preferences;
 
 public partial class SettingsWindow : ShadUI.Window
 {
-    private readonly Dictionary<string, NumericUpDown> scales = [];
     private IDisposable? hideSaved;
     internal Func<SettingsWindow, string?>? SaveRequested { private get; init; }
 
@@ -46,42 +44,7 @@ public partial class SettingsWindow : ShadUI.Window
         LiveBalance.IsChecked = settings.UseLiveBalance;
         draft = settings.Overlay.Normalize();
         InitializeOverlay();
-
-        foreach (var (group, title) in new Dictionary<string, string>
-        {
-            ["body"] = "Main text and controls",
-            ["headings"] = "Headings",
-            ["supporting"] = "Supporting text and labels",
-            ["profit"] = "Featured profit amount"
-        })
-        {
-            var input = new NumericUpDown
-            {
-                Minimum = 80,
-                Maximum = 200,
-                Increment = 0.5m,
-                Value = (decimal)settings.Scale(group),
-                Width = 160,
-                FormatString = "0.0"
-            };
-            scales[group] = input;
-            DockPanel.SetDock(input, Dock.Right);
-            Scales.Children.Add(new DockPanel
-            {
-                Children = { input,
-                new TextBlock { Text = title, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } }
-            });
-        }
-    }
-
-    internal static void ApplyFonts(Settings settings)
-    {
-        var resources = Application.Current!.Resources;
-        resources["BodySize"] = 14 * settings.Scale("body") / 100;
-        resources["HeadingSize"] = 20 * settings.Scale("headings") / 100;
-        resources["PageSize"] = 28 * settings.Scale("headings") / 100;
-        resources["DetailSize"] = 12 * settings.Scale("supporting") / 100;
-        resources["ProfitSize"] = 34 * settings.Scale("profit") / 100;
+        InitializeAppearance(settings);
     }
 
     private async void Browse(object? sender, RoutedEventArgs e)
@@ -92,11 +55,6 @@ public partial class SettingsWindow : ShadUI.Window
             FileTypeFilter = [new("Game profile") { Patterns = ["attributes.xml"] }, FilePickerFileTypes.All]
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) PathField.Text = path;
-    }
-
-    private void Reset(object? sender, RoutedEventArgs e)
-    {
-        foreach (var input in scales.Values) input.Value = 100.5m;
     }
 
     private void CloseSettings(object? sender, RoutedEventArgs e) => Close();
@@ -147,6 +105,7 @@ public partial class SettingsWindow : ShadUI.Window
         settings.SessionPassphrase = Passphrase.Text ?? "";
         settings.UseLiveBalance = LiveBalance.IsChecked == true;
         settings.Overlay = draft.Normalize();
+        settings.Colors = colorPickers.ToDictionary(p => p.Key, p => Hex(p.Value.Color));
         settings.FontScales = scales.ToDictionary(x => x.Key, x => (double)(x.Value.Value ?? 100.5m));
     }
 }

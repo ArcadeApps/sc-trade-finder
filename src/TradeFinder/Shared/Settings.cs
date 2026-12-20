@@ -74,12 +74,14 @@ public sealed class Settings
     public int Destination { get; set; }
     public string DestinationSystem { get; set; } = "";
     public string DestinationOrbit { get; set; } = "";
+    public Dictionary<string, string> ShipModules { get; set; } = [];
     public decimal Cargo { get; set; } = 120;
     public decimal Budget { get; set; } = 1_000_000;
     public decimal MinRoi { get; set; }
     public bool SameSystem { get; set; } = true;
     public OverlaySettings Overlay { get; set; } = new();
     public List<Observation> Observations { get; set; } = [];
+    public Dictionary<string, string> Colors { get; set; } = [];
     public Dictionary<string, double> FontScales { get; set; } = new();
     public double Scale(string group) => Math.Round(Math.Clamp(FontScales.GetValueOrDefault(group, 100.5), 80, 200) * 2) / 2;
 

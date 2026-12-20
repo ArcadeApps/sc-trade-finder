@@ -35,10 +35,10 @@ Choose **Quit SC Trade Finder** in the tray menu to exit. If your desktop has no
 ## Find a trade
 
 1. **Simple** mode requires your [live location](#star-citizen-telemetry). Click **Set up telemetry** for connection instructions. The planner compares all buy terminals that match your location and finds buyers in the same system.
-2. Enter your cargo capacity in SCU and your budget in aUEC.
+2. Check the cargo capacity in SCU and your budget in aUEC. If the planner detects a modular ship, choose the installed module next to the ship name.
 3. Pick one of the top 30 routes to see costs, revenue, profit, ROI and the age of each price report. The overlay follows your selection.
 
-Click **Compact** to shrink the planner. In **Settings → Appearance**, you can adjust text sizes for the planner, headings, details and profit figure.
+Click **Compact** to shrink the planner. In **Settings → Appearance**, you can adjust text sizes and choose colors for text, controls, the window background, route highlights, profits and warnings. You can reset planner colors, overlay colors and text sizes independently.
 
 Click **Save settings** to apply changes and keep editing on the same tab. **Close** discards edits made since the last save.
 
@@ -122,15 +122,23 @@ The **Location & flight** overlay shows your ship, fuel levels, quantum destinat
 
 With **Use my live balance as the trade budget** on, the planner uses your full balance, even when it's zero. If the balance is unavailable, the planner uses your saved manual budget. Telemetry doesn't include cargo capacity, stock or commodity prices.
 
+### Ship capacity
+
+In either mode, sit in the pilot seat to identify your ship. Trade Finder looks up the ship class in its built-in catalog and fills in **Cargo**. For modular ships, **Select installed module** sets the total capacity and saves your choice for that ship class. Until you choose a module, the planner uses the stock configuration. Check this choice when you change modules or fly another ship of the same class.
+
+The game doesn't report how much cargo is aboard. For a partial load, edit **Cargo** to the space you have left. Click **Use … SCU** to restore the full capacity. **Last ship** keeps your selection and any temporary edit while you walk to a terminal. Switching ship classes clears the edit. An unknown ship, loading screen or disconnect restores your saved manual capacity.
+
 ### How the planner finds you
 
 The planner uses the most specific location the game shows. It looks up [English location names](https://github.com/Dymerz/StarCitizen-Localization/blob/main/data/Localization/english/global.ini) for known record IDs and uses the game's display name for the rest.
 
 A missing location, loading screen or disconnect clears automatic matches. **Simple** mode waits for a new location. To pick a terminal manually, switch to **Advanced** and turn off **Follow telemetry**. The app retries dropped connections and rereads your profile on reconnect. If the game rejects the passphrase, enter a new one in settings or wait for the game to update your profile.
 
-The app reads the [Game Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/) over local gRPC at `127.0.0.1:2942`. It sends no game actions. It saves only the profile path and budget preference. The passphrase and live data stay in memory. Clear both connection fields to disconnect.
+The app reads the [Game Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/) over local gRPC at `127.0.0.1:2942`. It sends no game actions. It saves the profile path, budget preference and your module choices. The passphrase and live data stay in memory. Clear both connection fields to disconnect.
 
 ## Overlay
+
+In **Settings → Appearance → Overlay colors**, choose title, text, background and border colors for all widgets. The sample updates as you edit. Click **Save settings** to apply the colors or **Reset overlay colors** to restore the defaults without changing the planner.
 
 Open **Settings → Overlay** to choose a monitor, adjust opacity and change how the widgets handle clicks. If you disconnect that monitor, the overlay moves to the primary display.
 
@@ -298,6 +306,8 @@ To test Tesseract, set `SC_OCR_SAMPLE` to the absolute path of a high-contrast i
 To test telemetry with a live character, configure a profile, enter the game and run `SC_TELEMETRY_SMOKE=1 dotnet test`. The test reads the configured profile and needs the game to report your character's balance.
 
 The build generates the telemetry client from the read-only subset in `src/TradeFinder/Features/GameTelemetry/telemetry.proto`. When updating for a new patch, check field numbers and wire types against the [SDK reference](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/api/).
+
+The [ship catalog](src/TradeFinder/Features/GameTelemetry/ship-cargo.json) uses class names and cargo grids from [Star Citizen Wiki game data](https://github.com/StarCitizenWiki/scunpacked-data/tree/997c6a2e221c432ab8dfd43cbbca640b4e2e8494), with [5.0 additions](https://everark-sc.com/en/news/game-data-5-0-0-live-13468618) and [module configurations](https://www.citadelsc.com/en/ships/modules). When updating the catalog, use total SCU for each configuration, including permanent storage. The [5.0 Galaxy with the cargo module](https://everark-sc.com/en/ships/rsi-galaxy-temp-cargo) has 792 SCU in total.
 
 ### Project structure
 

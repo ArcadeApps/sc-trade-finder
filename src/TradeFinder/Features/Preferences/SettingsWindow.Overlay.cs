@@ -272,12 +272,13 @@ public partial class SettingsWindow
     private static Size TileSize(string id) =>
         new(OverlayWindow.WidgetWidth, id switch { "route" => 136, "location" => 116, _ => 96 });
 
-    private static readonly IBrush Warning = Brush.Parse("#F6C781");
     private static readonly IBrush SelectedTile = Brush.Parse("#7551CF");
     private static readonly IBrush OtherTile = Brush.Parse("#474158");
 
     private void Draw()
     {
+        var opacity = (double)(Alpha.Value ?? 90) / 100;
+        OverlaySample.Opacity = opacity;
         if (Monitor.SelectedItem is not Display display) return;
         Preview.Width = display.Size.Width;
         Preview.Height = display.Size.Height;
@@ -291,11 +292,11 @@ public partial class SettingsWindow
             tile.IsVisible = widget.Enabled || id == Key;
             tile.ZIndex = id == Key ? 1 : 0;
             var size = TileSizes[id];
-            tile.BorderBrush = conflicts.Contains(id) ? Warning : null;
+            tile.BorderBrush = conflicts.Contains(id) ? OverlapWarning.Foreground : null;
             tile.Width = size.Width;
             tile.Height = size.Height;
             tile.Background = id == Key ? SelectedTile : OtherTile;
-            tile.Opacity = widget.Enabled ? (double)(Alpha.Value ?? 90) / 100 : 0.45;
+            tile.Opacity = widget.Enabled ? opacity : 0.45;
             var point = placed.TryGetValue(id, out var rect) ? rect.Position : widget.Position(display.Size, size);
             Canvas.SetLeft(tile, point.X);
             Canvas.SetTop(tile, point.Y);

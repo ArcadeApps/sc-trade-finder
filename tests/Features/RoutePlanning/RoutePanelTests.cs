@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using TradeFinder.Features.GameTelemetry;
 using TradeFinder.Features.Preferences;
 using TradeFinder.Features.RoutePlanning;
 using TradeFinder.Shared;
@@ -32,6 +33,56 @@ public class RoutePanelTests : IDisposable
         Assert.True(window.Plan.FindControl<ShadUI.Card>("EmptyCard")!.IsVisible);
         window.Stop();
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void GalaxyModuleUpdatesTradeAndPersistsSeparatelyFromManualCargo()
+    {
+        var storage = new Storage(temp.FullName);
+        var planner = new Planner(new Settings { Cargo = 23 });
+        var market = SampleMarket.Create();
+        market.Prices[0] = market.Prices[0] with { ScuBuy = 1000 };
+        market.Prices[1] = market.Prices[1] with { ScuSell = 1000 };
+        planner.SetMarket(market);
+        var panel = new RoutePanel(planner);
+        panel.SettingsChanged += () =>
+        {
+            storage.Save(planner.Settings);
+            panel.Render();
+        };
+        var picker = panel.FindControl<ComboBox>("ShipModule")!;
+        var cargo = panel.FindControl<NumericUpDown>("Cargo")!;
+        var reset = panel.FindControl<Button>("ResetCargo")!;
+        var galaxy = new TelemetrySnapshot("Area18", VehicleClass: "RSI_Galaxy", VehicleName: "RSI Galaxy");
+        planner.Detect(galaxy);
+        panel.Render();
+        Assert.True(picker.IsVisible);
+        Assert.Null(picker.SelectedItem);
+        Assert.Equal(64, cargo.Value);
+        picker.SelectedItem = picker.Items.OfType<CargoModule>().Single(m => m.Name == "Cargo");
+        Assert.Equal(792, cargo.Value);
+        Assert.Equal(792, planner.Active?.Quantity);
+        cargo.Value = 300;
+        Assert.Equal(300, planner.Active?.Quantity);
+        Assert.True(reset.IsVisible);
+        reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(792, cargo.Value);
+        Assert.False(reset.IsVisible);
+        planner.Detect(new("Area18"));
+        panel.Render();
+        Assert.True(picker.IsVisible);
+        Assert.Equal("LAST SHIP", panel.FindControl<TextBlock>("ShipLabel")!.Text);
+        planner.Detect(new("Area18", VehicleClass: "DRAK_Cutlass_Black"));
+        panel.Render();
+        Assert.False(picker.IsVisible);
+        Assert.Equal(46, cargo.Value);
+        Assert.Equal(46, planner.Active?.Quantity);
+
+        var reopened = new Planner(storage.Load().Settings);
+        Assert.Equal(23, reopened.Cargo);
+        reopened.Detect(galaxy);
+        Assert.Equal("Cargo", reopened.Module?.Name);
+        Assert.Equal(792, reopened.Cargo);
     }
 
     [AvaloniaFact]

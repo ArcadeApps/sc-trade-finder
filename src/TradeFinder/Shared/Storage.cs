@@ -59,8 +59,13 @@ internal sealed class Storage(string directory)
         settings.PluginOptions ??= [];
         settings.OtherSources ??= [];
         settings.TelemetryProfile ??= "";
+        settings.ShipModules ??= [];
         settings.Overlay = (settings.Overlay ?? new()).Normalize();
         settings.Observations ??= [];
+        settings.Colors ??= [];
+        // Older palettes used the route highlight for overlay titles.
+        if (settings.Colors.TryGetValue("HighlightColor", out var highlight))
+            settings.Colors.TryAdd("OverlayTitleColor", highlight);
         settings.FontScales ??= new();
         return (settings, market is { Terminals.Length: > 0, Prices.Length: > 0 } ? market : null, warning);
     }

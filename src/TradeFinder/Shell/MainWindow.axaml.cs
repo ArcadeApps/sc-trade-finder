@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -36,7 +37,7 @@ public partial class MainWindow : ShadUI.Window
         (settings, var cache, var warning) = state;
         markets = new(storage, settings, cache);
         planner = new(settings);
-        SettingsWindow.ApplyFonts(settings);
+        SettingsWindow.ApplyAppearance(settings);
         InitializeComponent();
         Overlay = new(settings.Overlay, Notify);
         Plan = new(planner);
@@ -110,7 +111,8 @@ public partial class MainWindow : ShadUI.Window
         {
             planner.Detect(snapshot);
             if (snapshot.Name != previous.Name || snapshot.SystemName != previous.SystemName ||
-                snapshot.Balance != previous.Balance || snapshot.Status != previous.Status)
+                snapshot.Balance != previous.Balance || snapshot.Status != previous.Status ||
+                snapshot.VehicleClass != previous.VehicleClass || snapshot.VehicleName != previous.VehicleName)
             {
                 RenderPlanner();
                 return;
@@ -127,7 +129,7 @@ public partial class MainWindow : ShadUI.Window
         TelemetryStatus.Text = state.Detail;
         ToolTip.SetTip(TelemetryStatus, string.Join("\n", new[] { state.Hierarchy ?? state.Label,
             state.Id, state.Vehicle, state.Travel }.Where(s => !string.IsNullOrEmpty(s))));
-        Indicator.Fill = new SolidColorBrush(Color.Parse(state.Balance == null ? "#BDA6FF" : "#64E2B1"));
+        Indicator.Fill = (IBrush)Application.Current!.Resources[state.Balance == null ? "Accent" : "Gain"]!;
     }
 
     internal Task RefreshMarket(bool restart = false) => markets.RefreshAsync(restart);
@@ -197,7 +199,7 @@ public partial class MainWindow : ShadUI.Window
             planner.SetMarkets(markets.ActiveMarkets, reset: true);
         }
         else planner.Calculate(keepSelection: true);
-        SettingsWindow.ApplyFonts(settings);
+        SettingsWindow.ApplyAppearance(settings);
         var warning = TrySave();
         Overlay.Apply(settings.Overlay);
         if (!telemetry.Started || previous != (settings.TelemetryProfile, settings.SessionPassphrase)) Connect();
