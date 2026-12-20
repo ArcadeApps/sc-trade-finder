@@ -231,6 +231,40 @@ public class MarketSourceTests : IDisposable
     }
 
     [Fact]
+    public void ReadingReportsDoesNotCreateProviderSettings()
+    {
+        var settings = new Settings { FilterMode = "advanced", Origin = 1 };
+        settings.EnableSources(["uex", "sample"]);
+        var planner = new Planner(settings);
+        planner.SetMarkets([new("uex", "UEX", TradingTests.Example()), new("sample", "Sample", TradingTests.Example())]);
+
+        Assert.Equal(2, planner.Ranked.Length);
+        Assert.Empty(settings.Reports("sample"));
+        Assert.Empty(settings.OtherSources);
+
+        var report = new Observation(1, 1, "buy", 80, 200001);
+        settings.Apply([report], "sample");
+        Assert.Equal(report, Assert.Single(settings.Reports("sample")));
+        Assert.Empty(settings.Observations);
+        settings.RemoveReport("sample", report);
+        Assert.Empty(settings.Reports("sample"));
+    }
+
+    [Fact]
+    public void EqualProfitsUseDestinationNameThenProviderOrder()
+    {
+        var settings = new Settings { FilterMode = "advanced", Origin = 1, SameSystem = false, Cargo = 10 };
+        settings.EnableSources(["uex", "sample"]);
+        var market = TradingTests.Example();
+        market.Prices[2] = market.Prices[2] with { PriceSell = 150 };
+        var planner = new Planner(settings);
+        planner.SetMarkets([new("uex", "UEX", market), new("sample", "Sample", market)]);
+
+        Assert.Equal([("Admin", "uex"), ("Admin", "sample"), ("Far away", "uex"), ("Far away", "sample")],
+            planner.Ranked.Select(r => (r.Destination.Name, r.ProviderId)));
+    }
+
+    [Fact]
     public void MatchingTerminalNamesSharePickersButPricesOverridesAndSelectionsStayIndependent()
     {
         var settings = new Settings { Origin = 1, Destination = 2, FilterMode = "advanced", BetweenTerminals = true };

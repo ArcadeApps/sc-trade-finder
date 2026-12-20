@@ -85,7 +85,7 @@ internal sealed class MarketBook
             var native = entry.Locations.Where(p => ids.Contains(p.Value.Id)).Select(p => p.Key);
             var targets = destinations == null ? null :
                 entry.Locations.Where(p => destinations.Contains(p.Value.Id)).Select(p => p.Key);
-            foreach (var route in Routes.Rank(provider.Data, settings.Reports(provider.Id), native,
+            foreach (var route in Routes.Candidates(provider.Data, settings.Reports(provider.Id), native,
                 settings.Cargo, budget, sameSystem, roi, targets))
                 routes.Add(route with
                 {
@@ -96,6 +96,6 @@ internal sealed class MarketBook
                     ShowOrigin = ids.Count > 1
                 });
         }
-        return routes.OrderByDescending(r => r.Profit).ThenBy(r => r.Destination.Name).ToArray();
+        return Routes.OrderByProfit(routes);
     }
 }

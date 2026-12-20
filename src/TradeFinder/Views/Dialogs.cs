@@ -7,21 +7,23 @@ internal sealed class HistoryDialog : ShadUI.Window;
 
 public partial class MainWindow
 {
-    private async void OpenSettings(object? sender, RoutedEventArgs e)
+    private async void OpenSettings(object? sender, RoutedEventArgs e) => await ShowSettings();
+
+    private async Task ShowSettings(bool showPlugins = false)
     {
         var dialog = new SettingsWindow(settings, Overlay.NativeWayland, storage, plugins);
-        if (sender == SourceLink) dialog.ShowPlugins();
+        if (showPlugins) dialog.ShowPlugins();
         if (!await dialog.ShowDialog<bool>(this)) return;
         var previous = (settings.TelemetryProfile, settings.SessionPassphrase);
         var oldSources = settings.ActiveIds;
         dialog.ApplyTo(settings);
         var switched = !oldSources.SequenceEqual(settings.ActiveIds);
         if (switched) LoadMarkets(reset: true);
+        else planner.Calculate(keepSelection: true);
         ApplyFonts();
         Save();
         Overlay.Apply(settings.Overlay);
         if (monitor == null || previous != (settings.TelemetryProfile, settings.SessionPassphrase)) Connect();
-        planner.Calculate(true);
         RenderPlanner();
         if (switched || dialog.ConfigurationChanged)
             await RefreshMarket(restart: true);
@@ -50,11 +52,7 @@ public partial class MainWindow
         var dialog = new ImportWindow(entry.Provider.Data, entry.NativeId(planner.Origin?.Id))
             { Title = $"Import screenshot · {entry.Provider.Name}" };
         if (await dialog.ShowDialog<List<Observation>?>(this) is not { } batch) return;
-        Change(() =>
-        {
-            settings.Apply(batch, entry.Provider.Id);
-            planner.Calculate();
-        });
+        ChangeSettings(() => settings.Apply(batch, entry.Provider.Id));
     }
 
     private async void OpenHistory(object? sender, RoutedEventArgs e)
@@ -90,7 +88,7 @@ public partial class MainWindow
                 var remove = new Button { Classes = { "Outline" }, Content = "Remove" };
                 remove.Click += (_, _) =>
                 {
-                    Change(() => { settings.Reports(id).Remove(o); planner.Calculate(); });
+                    ChangeSettings(() => settings.RemoveReport(id, o));
                     Populate();
                 };
                 DockPanel.SetDock(remove, Dock.Right);

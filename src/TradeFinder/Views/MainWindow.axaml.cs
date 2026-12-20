@@ -51,46 +51,31 @@ public partial class MainWindow : ShadUI.Window
         SameSystem.IsChecked = settings.SameSystem;
         BetweenTerminals.IsChecked = settings.BetweenTerminals;
         BothDirections.IsChecked = settings.BothDirections;
-        Simple.Click += (_, _) => Change(() => { settings.FilterMode = "simple"; planner.Calculate(); });
-        Advanced.Click += (_, _) => Change(() => { settings.FilterMode = "advanced"; planner.Calculate(); });
-        Manual.Click += (_, _) => Change(() =>
+        Simple.Click += (_, _) => ChangeSettings(() => settings.FilterMode = "simple");
+        Advanced.Click += (_, _) => ChangeSettings(() => settings.FilterMode = "advanced");
+        Manual.Click += (_, _) => ChangeSettings(() =>
         {
             settings.FilterMode = "advanced";
             settings.LocationMode = "manual";
             Automatic.IsChecked = false;
-            planner.Calculate();
         });
-        Automatic.IsCheckedChanged += (_, _) => Change(() =>
-        {
-            settings.LocationMode = Automatic.IsChecked == true ? "auto" : "manual";
-            planner.Calculate();
-        });
-        SameSystem.IsCheckedChanged += (_, _) => Change(() =>
-        {
-            settings.SameSystem = SameSystem.IsChecked == true;
-            planner.Calculate();
-        });
-        BetweenTerminals.IsCheckedChanged += (_, _) => Change(() =>
-        {
-            settings.BetweenTerminals = BetweenTerminals.IsChecked == true;
-            planner.Calculate();
-        });
-        BothDirections.IsCheckedChanged += (_, _) => Change(() =>
-        {
-            settings.BothDirections = BothDirections.IsChecked == true;
-            planner.Calculate();
-        });
+        Automatic.IsCheckedChanged += (_, _) => ChangeSettings(() =>
+            settings.LocationMode = Automatic.IsChecked == true ? "auto" : "manual");
+        SameSystem.IsCheckedChanged += (_, _) => ChangeSettings(() =>
+            settings.SameSystem = SameSystem.IsChecked == true);
+        BetweenTerminals.IsCheckedChanged += (_, _) => ChangeSettings(() =>
+            settings.BetweenTerminals = BetweenTerminals.IsChecked == true);
+        BothDirections.IsCheckedChanged += (_, _) => ChangeSettings(() =>
+            settings.BothDirections = BothDirections.IsChecked == true);
         ConnectLocation(Systems, Orbits, Terminals, planner.SelectSystem, planner.SelectOrbit, planner.SelectTerminal);
         ConnectLocation(DestinationSystems, DestinationOrbits, DestinationTerminals,
             planner.SelectDestinationSystem, planner.SelectDestinationOrbit, planner.SelectDestination);
-        foreach (var field in new[] { Cargo, Budget, Roi })
-            field.ValueChanged += (_, _) => Change(() =>
-            {
-                settings.Cargo = Cargo.Value ?? 0;
-                if (field == Budget && !planner.LiveBudget) settings.Budget = Budget.Value ?? 0;
-                settings.MinRoi = Roi.Value ?? 0;
-                planner.Calculate(field != Roi);
-            });
+        Cargo.ValueChanged += (_, _) => ChangeSettings(() => settings.Cargo = Cargo.Value ?? 0, keepSelection: true);
+        Budget.ValueChanged += (_, _) =>
+        {
+            if (!planner.LiveBudget) ChangeSettings(() => settings.Budget = Budget.Value ?? 0, keepSelection: true);
+        };
+        Roi.ValueChanged += (_, _) => ChangeSettings(() => settings.MinRoi = Roi.Value ?? 0);
 
         RouteList.SelectionChanged += (_, _) =>
         {
@@ -149,6 +134,12 @@ public partial class MainWindow : ShadUI.Window
         resources["DetailSize"] = 12 * settings.Scale("supporting") / 100;
         resources["ProfitSize"] = 34 * settings.Scale("profit") / 100;
     }
+
+    private void ChangeSettings(Action change, bool keepSelection = false) => Change(() =>
+    {
+        change();
+        planner.Calculate(keepSelection);
+    });
 
     private void Change(Action change)
     {
@@ -334,9 +325,10 @@ public partial class MainWindow : ShadUI.Window
             History.Content = $"Price overrides ({settings.ActiveIds.Sum(id => settings.Reports(id).Count)})";
             Count.Text = $"Available routes   {planner.Ranked.Length:N0}";
             Table.IsVisible = planner.Ranked.Length > 0;
-            RouteList.ItemsSource = planner.Ranked.Take(30).ToArray();
+            const int routeLimit = 30;
+            RouteList.ItemsSource = planner.Ranked.Take(routeLimit).ToArray();
             RouteList.SelectedItem = planner.Active;
-            if (planner.Ranked.Length > 30) Count.Text += "  ·  Top 30";
+            if (planner.Ranked.Length > routeLimit) Count.Text += $"  ·  Top {routeLimit}";
             ShowTrade();
         }
         finally { updating = false; }
@@ -366,34 +358,12 @@ public partial class MainWindow : ShadUI.Window
         if (refresh == null) Sync.Text = fetched == null ? "Offline" : Routes.Age(fetched.Value);
         Overlay.Update(planner, SourceLabel);
         Recommendation.IsVisible = route != null;
-        var waitingForLocation = planner.Automatic && planner.Telemetry.Name == null;
-        var telemetryConfigured = settings.TelemetryProfile.Length > 0 || settings.SessionPassphrase.Length > 0;
-        EmptyCard.IsVisible = route == null && !(waitingForLocation && telemetryConfigured);
         if (route == null)
         {
-            if (!EmptyCard.IsVisible) return;
-            Setup.IsVisible = Manual.IsVisible = waitingForLocation;
-            if (planner.Automatic && planner.Choices.Length == 0 && fetched != null && planner.Telemetry.Name is { } location)
-            {
-                Manual.IsVisible = true;
-                EmptyTitle.Text = "No matching trade terminal";
-                EmptyHint.Text = $"No active provider has an available terminal matching {location}. Choose a terminal manually or wait for the next detection.";
-                return;
-            }
-            (EmptyTitle.Text, EmptyHint.Text) = waitingForLocation
-                ? ("Set your starting location", "Enable Game Telemetry in Star Citizen and connect in Settings, or choose a terminal manually.")
-                : fetched == null ? ("Waiting for market data", $"Refresh to load prices and terminals from {SourceLabel}.")
-                : planner.Origin == null ? (planner.BothDirections ? "Choose terminal A" : "Choose a buy terminal",
-                    "Select a star system, orbit and terminal to see profitable routes.")
-                : planner.BetweenTerminals && planner.Destination == null ?
-                    (planner.BothDirections ? "Choose terminal B" : "Choose a sell terminal",
-                    "Choose a system, orbit and terminal in the second row to compare commodities.")
-                : planner.Origin.Id == planner.Destination?.Id ?
-                    ("Choose two different terminals", "Both selections point to the same terminal.")
-                : planner.BetweenTerminals ? ("No profitable trades", "Check your cargo, budget and minimum ROI, or choose another terminal.")
-                : ("No profitable routes", "Check your cargo space and budget, or adjust the filters to see more destinations.");
+            ShowEmptyTrade(hasMarket: fetched != null);
             return;
         }
+        EmptyCard.IsVisible = false;
         Rank.Text = route == planner.Ranked[0] ? "HIGHEST ESTIMATED PROFIT" : "SELECTED ROUTE";
         Commodity.Text = route.Commodity;
         Source.Text = $"{route.Volume}  ·  {route.ProviderName}" + (route.Local ? "  ·  Includes your price report" : " market prices");
@@ -407,6 +377,48 @@ public partial class MainWindow : ShadUI.Window
         Revenue.Text = $"Sale revenue    {route.Sell * route.Quantity:#,0.##} aUEC";
         Reports.Text = $"Buy report  {Routes.Age(route.BuyTime)}      ·      Sell report  {Routes.Age(route.SellTime)}      ·      " +
             (route.UnknownStock ? "Stock or demand unknown" : "Within reported stock and demand");
+    }
+
+    private void ShowEmptyTrade(bool hasMarket)
+    {
+        var waitingForLocation = planner.Automatic && planner.Telemetry.Name == null;
+        var telemetryConfigured = settings.TelemetryProfile.Length > 0 || settings.SessionPassphrase.Length > 0;
+        EmptyCard.IsVisible = !(waitingForLocation && telemetryConfigured);
+        if (!EmptyCard.IsVisible) return;
+
+        Setup.IsVisible = Manual.IsVisible = waitingForLocation;
+        if (waitingForLocation)
+        {
+            EmptyTitle.Text = "Set your starting location";
+            EmptyHint.Text = "Enable Game Telemetry in Star Citizen and connect in Settings, or choose a terminal manually.";
+        }
+        else if (!hasMarket)
+        {
+            EmptyTitle.Text = "Waiting for market data";
+            EmptyHint.Text = $"Refresh to load prices and terminals from {SourceLabel}.";
+        }
+        else if (planner.Automatic && planner.Choices.Length == 0)
+        {
+            Manual.IsVisible = true;
+            EmptyTitle.Text = "No matching trade terminal";
+            EmptyHint.Text = $"No active provider has an available terminal matching {planner.Telemetry.Name}. Choose a terminal manually or wait for the next detection.";
+        }
+        else (EmptyTitle.Text, EmptyHint.Text) = NoRouteMessage();
+    }
+
+    private (string Title, string Hint) NoRouteMessage()
+    {
+        if (planner.Origin == null)
+            return (planner.BothDirections ? "Choose terminal A" : "Choose a buy terminal",
+                "Select a star system, orbit and terminal to see profitable routes.");
+        if (planner.BetweenTerminals && planner.Destination == null)
+            return (planner.BothDirections ? "Choose terminal B" : "Choose a sell terminal",
+                "Choose a system, orbit and terminal in the second row to compare commodities.");
+        if (planner.Origin.Id == planner.Destination?.Id)
+            return ("Choose two different terminals", "Both selections point to the same terminal.");
+        if (planner.BetweenTerminals)
+            return ("No profitable trades", "Check your cargo, budget and minimum ROI, or choose another terminal.");
+        return ("No profitable routes", "Check your cargo space and budget, or adjust the filters to see more destinations.");
     }
 
     private void LayoutSummary()
@@ -434,7 +446,7 @@ public partial class MainWindow : ShadUI.Window
 
     private async void OpenSource(object? sender, RoutedEventArgs e)
     {
-        if (settings.AdditionalSources.Length > 0) OpenSettings(SourceLink, e);
+        if (settings.AdditionalSources.Length > 0) await ShowSettings(showPlugins: true);
         else if (Provider(settings.SourceId)?.Website is { } website) await Launcher.LaunchUriAsync(website);
     }
 }

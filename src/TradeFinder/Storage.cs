@@ -32,13 +32,12 @@ public sealed class Settings
         AdditionalSources = ids.Where(id => id != SourceId).Distinct().ToArray();
     }
 
-    internal List<Observation> Reports(string id)
-    {
-        if (id == SourceId) return Observations;
-        if (!OtherSources.TryGetValue(id, out var saved))
-            OtherSources[id] = saved = new(0, "", "", 0, "", "", []);
-        return saved.Observations;
-    }
+    private List<Observation>? FindReports(string id) =>
+        id == SourceId ? Observations : OtherSources.GetValueOrDefault(id)?.Observations;
+
+    internal IReadOnlyList<Observation> Reports(string id) => FindReports(id) is { } reports ? reports : [];
+
+    internal void RemoveReport(string id, Observation report) => FindReports(id)?.Remove(report);
 
     // The primary source keeps the original top-level fields for existing UEX installations.
     public record Selection(int Origin, string StarSystem, string Orbit, int Destination,
@@ -101,7 +100,14 @@ public sealed class Settings
 
     public void Apply(IReadOnlyCollection<Observation> batch, string? source = null)
     {
-        var reports = Reports(source ?? SourceId);
+        if (batch.Count == 0) return;
+        var id = source ?? SourceId;
+        var reports = FindReports(id);
+        if (reports == null)
+        {
+            reports = [];
+            OtherSources[id] = new(0, "", "", 0, "", "", reports);
+        }
         var keys = batch.Select(o => o.Key).ToHashSet();
         reports.RemoveAll(o => keys.Contains(o.Key));
         reports.AddRange(batch);

@@ -42,6 +42,27 @@ public class DesktopTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void CargoAndBudgetKeepTheSelectedRouteWhileRoiResetsIt()
+    {
+        var settings = new Settings { FilterMode = "advanced", Origin = 1, SameSystem = false };
+        var window = new MainWindow(new Storage(temp.FullName), (settings, TradingTests.Example(), null));
+        window.Show();
+        var routes = window.FindControl<ListBox>("RouteList")!;
+        var profit = window.FindControl<TextBlock>("Profit")!;
+        routes.SelectedIndex = 1;
+        window.FindControl<NumericUpDown>("Cargo")!.Value = 10;
+        Assert.Equal("+500", profit.Text);
+        window.FindControl<NumericUpDown>("Budget")!.Value = 500;
+        Assert.Equal("+250", profit.Text);
+        window.FindControl<NumericUpDown>("Roi")!.Value = 10;
+        Assert.Equal(2, routes.ItemCount);
+        Assert.Equal(0, routes.SelectedIndex);
+        Assert.Equal("+500", profit.Text);
+        window.Stop();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void AdvancedTerminalPickersUpdateTheRecommendationAndRememberThePair()
     {
         var storage = new Storage(temp.FullName);

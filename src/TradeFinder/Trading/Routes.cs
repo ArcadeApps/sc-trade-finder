@@ -28,22 +28,36 @@ public record Route(Terminal Origin, Terminal Destination, int CommodityId, stri
 public static class Routes
 {
     public static Route[] Rank(Market market, IEnumerable<Observation> observations, IEnumerable<int> origins,
-        decimal cargo, decimal budget, bool sameSystem, decimal minRoi = 0, IEnumerable<int>? destinations = null)
-    {
-        var ids = origins.ToHashSet();
-        if (ids.Count == 0 || cargo < 1 || budget <= 0 || minRoi < 0) return [];
+        decimal cargo, decimal budget, bool sameSystem, decimal minRoi = 0, IEnumerable<int>? destinations = null) =>
+        OrderByProfit(Candidates(market, observations, origins, cargo, budget, sameSystem, minRoi, destinations));
 
-        var terminals = market.AvailableTerminals().ToDictionary(t => t.Id);
-        var latest = observations.Where(o => o.Price > 0).GroupBy(o => o.Key)
-            .ToDictionary(g => g.Key, g => g.MaxBy(o => o.ObservedAt)!);
+    internal static Route[] OrderByProfit(IEnumerable<Route> routes) =>
+        routes.OrderByDescending(r => r.Profit).ThenBy(r => r.Destination.Name).ToArray();
+
+    private static IReadOnlyList<Price> Listings(Market market, IReadOnlyCollection<Observation> reports)
+    {
+        if (reports.Count == 0) return market.Prices;
         var prices = market.Prices.ToList();
         var pairs = prices.Select(p => (p.IdTerminal, p.IdCommodity)).ToHashSet();
         var names = market.Catalog();
-        foreach (var o in latest.Values)
+        foreach (var o in reports)
         {
             if (pairs.Add((o.TerminalId, o.CommodityId)) && names.TryGetValue(o.CommodityId, out var name))
                 prices.Add(new(o.TerminalId, o.CommodityId, name, 0, 0));
         }
+        return prices;
+    }
+
+    internal static IEnumerable<Route> Candidates(Market market, IEnumerable<Observation> observations,
+        IEnumerable<int> origins, decimal cargo, decimal budget, bool sameSystem, decimal minRoi, IEnumerable<int>? destinations)
+    {
+        var ids = origins.ToHashSet();
+        if (ids.Count == 0 || cargo < 1 || budget <= 0 || minRoi < 0) yield break;
+
+        var terminals = market.Terminals.Where(t => t.Available).ToDictionary(t => t.Id);
+        var latest = observations.Where(o => o.Price > 0).GroupBy(o => o.Key)
+            .ToDictionary(g => g.Key, g => g.MaxBy(o => o.ObservedAt)!);
+        var prices = Listings(market, latest.Values);
 
         // Source timestamps use seconds. A tie belongs to the source, and overrides never change stock.
         Observation? Newer(Price p, string side) =>
@@ -53,13 +67,15 @@ public static class Routes
         var targets = destinations?.ToHashSet();
         var byCommodity = prices.Where(p => targets == null || targets.Contains(p.IdTerminal))
             .ToLookup(p => p.IdCommodity);
-        List<Route> routes = [];
         foreach (var source in prices.Where(p => ids.Contains(p.IdTerminal)))
         {
             if (!terminals.TryGetValue(source.IdTerminal, out var origin)) continue;
             var purchase = Newer(source, "buy");
             var buy = purchase?.Price ?? source.PriceBuy;
             if (buy <= 0) continue;
+            var supply = Math.Min(cargo, budget / buy);
+            if (source.ScuBuy is >= 0) supply = Math.Min(supply, source.ScuBuy.Value);
+            if (supply < 1) continue;
             foreach (var target in byCommodity[source.IdCommodity])
             {
                 if (target.IdTerminal == origin.Id || !terminals.TryGetValue(target.IdTerminal, out var destination) ||
@@ -67,17 +83,14 @@ public static class Routes
                 var sale = Newer(target, "sell");
                 var sell = sale?.Price ?? target.PriceSell;
                 if (sell <= buy || (sell - buy) * 100 / buy < minRoi) continue;
-                var quantity = Math.Min(cargo, budget / buy);
-                if (source.ScuBuy is >= 0) quantity = Math.Min(quantity, source.ScuBuy.Value);
-                if (target.ScuSell is >= 0) quantity = Math.Min(quantity, target.ScuSell.Value);
+                var quantity = target.ScuSell is >= 0 ? Math.Min(supply, target.ScuSell.Value) : supply;
                 if (quantity < 1) continue;
-                routes.Add(new(origin, destination, source.IdCommodity, source.CommodityName, buy, sell,
+                yield return new(origin, destination, source.IdCommodity, source.CommodityName, buy, sell,
                     decimal.Floor(quantity), purchase?.ObservedAt ?? source.DateModified * 1000,
                     sale?.ObservedAt ?? target.DateModified * 1000, purchase != null || sale != null,
-                    source.ScuBuy is null or < 0 || target.ScuSell is null or < 0) { ShowOrigin = ids.Count > 1 });
+                    source.ScuBuy is null or < 0 || target.ScuSell is null or < 0) { ShowOrigin = ids.Count > 1 };
             }
         }
-        return routes.OrderByDescending(r => r.Profit).ThenBy(r => r.Destination.Name).ToArray();
     }
 
     public static string Age(long time)
