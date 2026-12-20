@@ -171,9 +171,7 @@ internal sealed class WaylandOverlay(Action<string> notify) : WlRegistry.Listene
 
         private PixelSize Layout()
         {
-            control.Measure(Size.Infinity);
-            var size = PixelSize.FromSize(control.DesiredSize, 1);
-            control.Arrange(new Rect(size.ToSize(1)));
+            var size = OverlayWindow.LayoutWidget(control, 1);
             var point = widget.Position(screen, control.Bounds.Size);
             layer.SetMargin((int)Math.Round(point.Y), 0, 0, (int)Math.Round(point.X));
             layer.SetSize((uint)size.Width, (uint)size.Height);

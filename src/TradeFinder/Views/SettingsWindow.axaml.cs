@@ -38,6 +38,11 @@ public partial class SettingsWindow : ShadUI.Window
             PassThrough.IsVisible = false;
             OverlayHelp.Text = "Wayland widgets are click-through. Toggle visibility from the tray.";
         }
+        if (OperatingSystem.IsWindows())
+        {
+            PathField.PlaceholderText = @"…\StarCitizen\LIVE\user\client\0\Profiles\default\attributes.xml";
+            OverlayHelp.Text = "Ctrl+Shift+Space toggles visibility. Ctrl+Shift+X toggles click-through. Double-click a widget to restore click-through.";
+        }
         PathField.Text = settings.TelemetryProfile;
         Passphrase.Text = settings.SessionPassphrase;
         LiveBalance.IsChecked = settings.UseLiveBalance;

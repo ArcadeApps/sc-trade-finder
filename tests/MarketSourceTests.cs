@@ -199,9 +199,8 @@ public class MarketSourceTests : IDisposable
     [AvaloniaFact]
     public async Task ConcurrentProvidersRankTogetherAndKeepFailedSourcesCache()
     {
-        if (OperatingSystem.IsWindows()) return;
         var storage = new Storage(temp.FullName);
-        InstallDemo(storage);
+        var demo = InstallDemo(storage);
         InstallAssembly(storage);
         var settings = new Settings { FilterMode = "advanced" };
         settings.EnableSources(["sample", "plugin-demo", ScTradeTools.Id]);
@@ -221,7 +220,7 @@ public class MarketSourceTests : IDisposable
         window.Stop();
         window.Close();
 
-        File.Delete(Path.Combine(storage.Plugins, "demo.market"));
+        File.Delete(demo);
         var offline = new MainWindow(storage);
         offline.Show();
         await offline.RefreshMarket();
@@ -284,8 +283,9 @@ public class MarketSourceTests : IDisposable
     private static string InstallDemo(Storage storage)
     {
         Directory.CreateDirectory(storage.Plugins);
-        var path = Path.Combine(storage.Plugins, "demo.market");
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "fixtures", "demo.market"), path);
+        var file = OperatingSystem.IsWindows() ? "demo.market.cmd" : "demo.market";
+        var path = Path.Combine(storage.Plugins, file);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "fixtures", file), path);
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return path;
@@ -294,7 +294,6 @@ public class MarketSourceTests : IDisposable
     [AvaloniaFact]
     public async Task PluginRefreshAndFailuresKeepLastGoodMarket()
     {
-        if (OperatingSystem.IsWindows()) return;
         var storage = new Storage(temp.FullName);
         var path = InstallDemo(storage);
         var settings = new Settings { FilterMode = "advanced" };
@@ -310,7 +309,9 @@ public class MarketSourceTests : IDisposable
         Assert.True(market.FetchedAt > 0);
         foreach (var script in new[] { "exit 2", "echo invalid", "echo '{\"terminals\":[],\"prices\":[]}'" })
         {
-            File.WriteAllText(path, "#!/bin/sh\n" + script);
+            File.WriteAllText(path, OperatingSystem.IsWindows()
+                ? "@echo off\r\n" + script.Replace("'", "")
+                : "#!/bin/sh\n" + script);
             await window.RefreshMarket();
             Assert.True(window.FindControl<TextBlock>("MarketError")!.IsVisible);
             Assert.Equal(market.FetchedAt, storage.Load().Market!.FetchedAt);
@@ -329,12 +330,30 @@ public class MarketSourceTests : IDisposable
     }
 
     [Fact]
+    public void ScriptDiscoveryUsesPlatformExtensionsAndStableSourceIds()
+    {
+        var storage = new Storage(temp.FullName);
+        Directory.CreateDirectory(storage.Plugins);
+        foreach (var file in new[] { "native.market.exe", "demo.market.CMD", "demo.market",
+            "other.exe", "bad&name.market.cmd", "bad&name.market" })
+            File.WriteAllText(Path.Combine(storage.Plugins, file), "");
+
+        var catalog = new PluginCatalog(storage);
+        catalog.Scan();
+        var ids = catalog.Sources.Select(s => s.Id).Where(id => id.StartsWith("plugin-")).Order().ToArray();
+        if (OperatingSystem.IsWindows()) Assert.Equal(["plugin-demo", "plugin-native"], ids);
+        else Assert.Equal(["plugin-demo"], ids);
+        Assert.Contains("bad&name", Assert.Single(catalog.Errors));
+    }
+
+    [Fact]
     public async Task PluginDiscoveryDoesNotExecuteAndRefreshCanBeCancelled()
     {
-        if (OperatingSystem.IsWindows()) return;
         var storage = new Storage(temp.FullName);
         var path = InstallDemo(storage);
-        File.WriteAllText(path, "#!/bin/sh\ntouch started\nexec sleep 20");
+        File.WriteAllText(path, OperatingSystem.IsWindows()
+            ? "@echo off\r\necho started >started\r\nping -n 21 127.0.0.1 >nul"
+            : "#!/bin/sh\ntouch started\nexec sleep 20");
         var catalog = new PluginCatalog(storage);
         catalog.Scan();
         var plugin = catalog.Sources.Single(s => s.Id == "plugin-demo");

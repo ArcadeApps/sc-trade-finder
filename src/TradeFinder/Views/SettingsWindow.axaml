@@ -38,7 +38,7 @@
             <TextBlock Classes="detail" x:Name="PluginErrors" Foreground="#F6C781" IsVisible="False" />
             <TextBlock Classes="heading" Text="Plugin directory" />
             <SelectableTextBlock x:Name="PluginPath" TextWrapping="Wrap" />
-            <TextBlock Classes="detail" Text="Install trusted plugins only. Scanning loads .TradePlugin.dll files into the app. Executable .market scripts run only when enabled and refreshed. Restart after updating or removing a plugin." />
+            <TextBlock Classes="detail" Text="Install trusted plugins only. Scanning loads .TradePlugin.dll files into the app. External market plugins run only when enabled and refreshed. Restart after updating or removing a plugin." />
           </StackPanel>
         </ScrollViewer>
       </TabItem>

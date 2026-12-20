@@ -132,7 +132,8 @@ public class DesktopTests : IDisposable
         var settings = new Settings();
         var dialog = new SettingsWindow(settings);
         dialog.Show();
-        dialog.FindControl<TextBox>("PathField")!.Text = "/game/attributes.xml";
+        var profile = Path.Combine(temp.FullName, "Star Citizen", "attributes.xml");
+        dialog.FindControl<TextBox>("PathField")!.Text = profile;
         dialog.FindControl<TextBox>("Passphrase")!.Text = "session-only";
         dialog.FindControl<CheckBox>("LiveBalance")!.IsChecked = true;
         Assert.Empty(settings.SessionPassphrase);
@@ -144,7 +145,7 @@ public class DesktopTests : IDisposable
         Assert.DoesNotContain("session-only", json);
         Assert.DoesNotContain("gameLogPath", json);
         var saved = storage.Load().Settings;
-        Assert.Equal("/game/attributes.xml", saved.TelemetryProfile);
+        Assert.Equal(profile, saved.TelemetryProfile);
         Assert.True(saved.UseLiveBalance);
         Assert.Empty(saved.SessionPassphrase);
     }
@@ -183,7 +184,11 @@ public class DesktopTests : IDisposable
     public void SettingsAndCacheMigrateFromElectronWithoutModifyingSource()
     {
         var old = Path.Combine(temp.FullName, "settings.json");
-        File.WriteAllText(old, """{"gameLogPath":"/games/Game.log","overlay":{"enabled":false,"widgets":{"route":{"enabled":true,"x":50,"y":50}}}}""");
+        File.WriteAllText(old, JsonSerializer.Serialize(new
+        {
+            gameLogPath = Path.Combine(temp.FullName, "Game.log"),
+            overlay = new { enabled = false, widgets = new { route = new { enabled = true, x = 50, y = 50 } } }
+        }));
         var level = Directory.CreateDirectory(Path.Combine(temp.FullName, "Local Storage", "leveldb"));
         Assert.True(DB.Open(new() { CreateIfMissing = true }, level.FullName, out var db).IsOk);
         using (db)
@@ -213,7 +218,7 @@ public class DesktopTests : IDisposable
         Assert.Equal(650000, s.Budget);
         Assert.Equal("Stanton", s.StarSystem);
         Assert.Equal(112.5, s.Scale("body"));
-        Assert.Equal("/games/user/client/0/Profiles/default/attributes.xml", s.TelemetryProfile);
+        Assert.Equal(Path.Combine(temp.FullName, "user", "client", "0", "Profiles", "default", "attributes.xml"), s.TelemetryProfile);
         Assert.False(s.Overlay.Enabled);
         Assert.Equal("Center", s.Overlay.Widgets["route"].Anchor);
         Assert.Equal(24, s.Overlay.Widgets["route"].MarginX);
@@ -272,6 +277,20 @@ public class DesktopTests : IDisposable
         Assert.True(overlay.ShouldShow);
         overlay.Apply(settings with { Enabled = false });
         Assert.False(overlay.ShouldShow);
+    }
+
+    [AvaloniaFact]
+    public void OffscreenWidgetResizesWhenRouteTextChanges()
+    {
+        var route = new TextBlock { Text = "Waiting" };
+        var widget = new Border { Width = 308, Child = new StackPanel { Children = { route } } };
+        var initial = OverlayWindow.LayoutWidget(widget, 1.5);
+        Assert.Equal(462, initial.Width);
+        route.Text = "Gold · 20 SCU\nDemo Mine → Demo Port\n1,200 aUEC";
+        var trade = OverlayWindow.LayoutWidget(widget, 1.5);
+        Assert.True(trade.Height > initial.Height);
+        route.Text = "Waiting";
+        Assert.Equal(initial, OverlayWindow.LayoutWidget(widget, 1.5));
     }
 
     [Fact]

@@ -5,7 +5,13 @@ namespace TradeFinder;
 
 internal sealed class ScriptPlugin(string path) : IMarketPlugin
 {
-    public string Name => Path.GetFileNameWithoutExtension(path);
+    public static bool IsSupported(string path) => OperatingSystem.IsWindows()
+        ? path.EndsWith(".market.exe", StringComparison.OrdinalIgnoreCase) ||
+          path.EndsWith(".market.cmd", StringComparison.OrdinalIgnoreCase)
+        : path.EndsWith(".market", StringComparison.Ordinal);
+
+    public string Name { get; } = Path.GetFileNameWithoutExtension(
+        OperatingSystem.IsWindows() ? Path.GetFileNameWithoutExtension(path) : path);
     public string Id => $"plugin-{Name}";
 
     public async Task<Market> DownloadAsync(IReadOnlyDictionary<string, string> configuration, CancellationToken token)
@@ -15,10 +21,17 @@ internal sealed class ScriptPlugin(string path) : IMarketPlugin
         var start = new ProcessStartInfo(path, "--market-v1")
         {
             UseShellExecute = false,
+            CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(path)!,
             RedirectStandardOutput = true,
             RedirectStandardInput = true
         };
+        if (OperatingSystem.IsWindows() && path.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+        {
+            // Only the catalog-validated filename reaches cmd. Keep directory names out of shell syntax.
+            start.FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+            start.Arguments = $@"/d /c .\{Path.GetFileName(path)} --market-v1";
+        }
         using var process = Process.Start(start) ?? throw new IOException("Could not start market plugin.");
         try
         {

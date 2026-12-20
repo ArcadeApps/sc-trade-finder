@@ -2,17 +2,23 @@
 
 # SC Trade Finder
 
-A Linux desktop trading companion for Star Citizen on Proton, written in C# with Avalonia UI and [ShadUI](https://github.com/accntech/shad-ui). Find profitable trades from your current location, compare routes and keep the selected trade visible while you play.
+A desktop trading companion for Star Citizen on Windows and Linux (Proton), written in C# with Avalonia UI and [ShadUI](https://github.com/accntech/shad-ui). Find profitable trades from your current location, compare routes and keep the selected trade visible while you play.
 
 ## Run
 
-Install the .NET 10 SDK and run outside Proton. The default backend needs X11 or XWayland, the usual Avalonia Linux libraries, libX11, libX11-xcb, libxcb and libXext. For local screenshot recognition, install Tesseract 5 and its English language data. Manual corrections work without Tesseract.
+**Windows x64** · Double-click `TradeFinder.exe` to open the planner. The published executable includes .NET. Run `.\TradeFinder.exe --tray` in PowerShell to start in the notification area.
+
+**Linux x64** · Run outside Proton. The default backend needs X11 or XWayland, the usual Avalonia Linux libraries, libX11, libX11-xcb, libxcb and libXext. The app starts in the tray by default. Pass `--show` to open the planner immediately.
+
+For local screenshot recognition, install Tesseract 5 and its English language data. On Windows the app looks for `%ProgramFiles%\Tesseract-OCR\tesseract.exe` and then tries `tesseract.exe` on `PATH`. Manual corrections work without Tesseract.
+
+To run from source on either platform, install the .NET 10 SDK and run this command from the repository root.
 
 ```sh
 dotnet run --project src/TradeFinder -- --show
 ```
 
-Omit `--show` for normal tray startup. The overlay starts enabled by default. Click the tray icon to show or hide the planner. Closing it keeps market updates, telemetry and the overlay running. Use **Quit SC Trade Finder** in the tray menu to exit. If there is no system tray host, the planner opens directly and closing it exits.
+The overlay starts enabled by default. Click the tray icon to show or hide the planner. Closing it keeps market updates, telemetry and the overlay running. Use **Quit SC Trade Finder** in the tray menu to exit. If there is no system tray host, the planner opens directly and closing it exits.
 
 ### Experimental native Wayland
 
@@ -20,7 +26,17 @@ Enable **Settings → Experimental → Use native Wayland**, save, then quit the
 
 On a Wayland-only desktop, set `"experimentalWayland": true` in `$XDG_CONFIG_HOME/sc-trade-finder/companion.json` (normally `~/.config/sc-trade-finder/companion.json`) before launching. If the file is new, use `{"experimentalWayland":true}`.
 
-The native overlay requires a compositor with `zwlr_layer_shell_v1`. Without it, the planner still works and reports the missing support. Wayland widgets always pass clicks through. Use the tray or **Settings → Overlay** to toggle visibility. Global shortcuts and the click-through toggle are X11-only.
+The native overlay requires a compositor with `zwlr_layer_shell_v1`. Without it, the planner still works and reports the missing support. Wayland widgets always pass clicks through. Use the tray or **Settings → Overlay** to toggle visibility. On Linux, global shortcuts and the click-through toggle require X11 or XWayland.
+
+## Publish for Windows x64
+
+With the .NET 10 SDK on Windows or Linux, run the Windows publish profile from the repository root.
+
+```sh
+dotnet publish src/TradeFinder -c Release -p:PublishProfile=Windows -o bin/windows
+```
+
+Distribute `bin/windows/TradeFinder.exe` on its own. The accompanying debug symbols are optional. Plugins remain separate and load from the user's plugin directory.
 
 ## Publish for Linux x64
 
@@ -51,7 +67,7 @@ tar -xzf sc-trade-finder-linux-x64.tar.gz
 
 Close the old app before the first launch. The companion reads the original settings and imports the packaged desktop app's local storage from a temporary copy of its LevelDB database. This includes the market cache, manual origin, filters, cargo, budget, appearance and reviewed price reports. Original Electron files remain in place. If you previously selected a specific monitor, reselect it in **Settings → Overlay** because Avalonia identifies displays differently.
 
-The new app stores preferences and corrections in `companion.json` and the last successful market for each source in `market.json` (UEX) or `market-<source-id>.json`, under `$XDG_CONFIG_HOME/sc-trade-finder` (normally `~/.config/sc-trade-finder`). It uses temporary files and atomic replacement for saves.
+The new app stores preferences and corrections in `companion.json` and the last successful market for each source in `market.json` (UEX) or `market-<source-id>.json`, under `%APPDATA%\sc-trade-finder` on Windows or `$XDG_CONFIG_HOME/sc-trade-finder` (normally `~/.config/sc-trade-finder`) on Linux. It uses temporary files and atomic replacement for saves.
 
 ## Find a trade
 
@@ -84,7 +100,13 @@ The planner ranks complete routes from all active providers together and names t
 
 Install only trusted code. On startup and when scanning, the app loads managed plugins and constructs their public provider classes with your user permissions, even if the provider is disabled. Only enabled providers are called for market data.
 
-The [sample project](examples/Sample.TradePlugin/Sample.TradePlugin.csproj) implements [IMarketPlugin](src/TradeFinder.Plugins/IMarketPlugin.cs) with a configurable star system. Publish it from the repository root.
+The [sample project](examples/Sample.TradePlugin/Sample.TradePlugin.csproj) implements [IMarketPlugin](src/TradeFinder.Plugins/IMarketPlugin.cs) with a configurable star system. Publish it from the repository root. On Windows use PowerShell.
+
+```powershell
+dotnet publish examples/Sample.TradePlugin -c Release -o "$env:APPDATA\sc-trade-finder\plugins\sample"
+```
+
+On Linux use a shell.
 
 ```sh
 plugins="${XDG_CONFIG_HOME:-$HOME/.config}/sc-trade-finder/plugins"
@@ -93,14 +115,22 @@ dotnet publish examples/Sample.TradePlugin -c Release -o "$plugins/sample"
 
 In **Settings → Plugins**, select **Scan for plugins**, enable **Sample market**, configure the star system if desired and save. New plugins can be added while the app runs. Restart after replacing or removing a loaded assembly.
 
-- Target .NET 10, reference the shared `TradeFinder.Plugins` project as in the sample and name the entry assembly `<name>.TradePlugin.dll`. Keep it and its private dependencies in the plugin directory or one subdirectory. The host supplies the contract assembly.
+- Target .NET 10, reference the shared `TradeFinder.Plugins` project as in the sample and name the entry assembly `<name>.TradePlugin.dll`. Keep it and its private dependencies in the plugin directory or one subdirectory. The host supplies the contract assembly. On Windows the host reads the entry DLL into memory to avoid locking it, so its `Assembly.Location` is empty.
 - Export one public, concrete `IMarketPlugin` class with a public parameterless constructor. Keep construction fast. Give it a unique, stable ID of 1–55 lowercase letters, digits, underscores or hyphens starting with a letter or digit. The prefix `plugin-` is reserved for scripts. A display name is required and an HTTPS website is optional.
 - Declare text inputs in `Fields` using unique keys. Use `Secret: true` for credentials. The app builds the configuration dialog and passes only your provider's configured fields to `DownloadAsync`. Handle missing keys, honor the cancellation token and keep credentials out of errors.
 - Return a complete [Market](src/TradeFinder.Plugins/Market.cs) with stable positive IDs, player-side prices per SCU and optional supply, demand and report times in Unix seconds. The host validates the snapshot and sets its fetch time. Throw on failure to retain cached prices.
 
 ### Write a script plugin
 
-Use any language that can produce an executable or a script with a shebang. To try the [fictional demo market](examples/demo.market), run these commands from the repository root.
+On Windows, use a `<name>.market.exe` executable or a `<name>.market.cmd` command file. To install the [Windows demo](examples/demo.market.cmd), run these PowerShell commands from the repository root.
+
+```powershell
+$plugins = "$env:APPDATA\sc-trade-finder\plugins"
+New-Item -ItemType Directory -Force -Path $plugins
+Copy-Item examples/demo.market.cmd $plugins
+```
+
+On Linux, use a `<name>.market` executable or a script with a shebang. To install the [Linux demo](examples/demo.market), run these commands from the repository root.
 
 ```sh
 plugins="${XDG_CONFIG_HOME:-$HOME/.config}/sc-trade-finder/plugins"
@@ -109,8 +139,8 @@ install -Dm755 examples/demo.market "$plugins/demo.market"
 
 Click **Scan for plugins** under **Settings → Plugins**, enable **demo**, save, then choose **Advanced → Stanton → ArcCorp → Demo Mine** with manual location enabled. With default cargo and budget, selling 20 SCU of Gold at Demo Port earns 1,000 aUEC.
 
-- Name your executable `<name>.market`. Use 1–48 lowercase ASCII letters, digits, underscores or hyphens, starting with a letter or digit. The name identifies the source, including its cache and reports. Keep it stable. Scanning reads script filenames without running scripts.
-- On refresh the app runs the selected executable directly with one argument, `--market-v1`, in the plugin directory. Standard input is closed. Handle your own configuration and authentication. The app passes no game data or API tokens as arguments.
+- For `<name>`, use 1–48 lowercase ASCII letters, digits, underscores or hyphens, starting with a letter or digit. The name identifies the source, including its cache and reports. Keep it stable. Scanning reads script filenames without running scripts.
+- On refresh the app runs the selected plugin in its directory with one argument, `--market-v1`. Windows command files run through `cmd.exe /d /c`. Executables run directly. Standard input is closed. Handle your own configuration and authentication. The app passes no game data or API tokens as arguments.
 - Write a single UTF-8 JSON object to stdout and exit with code 0. Send diagnostics to stderr. The timeout is 60 seconds and the output limit is 32 MiB. A nonzero exit, invalid market or timeout leaves cached data intact.
 - Return nonempty `terminals` and `prices` arrays as in the demo. Use stable positive 32-bit integer IDs. Each terminal needs a unique `id`, `name` and `star_system_name`. Supply `orbit_name` for the manual picker. Optional `city_name`, `space_station_name`, `outpost_name` and `displayname` help telemetry match locations.
 - Supply one price row per `id_terminal` and `id_commodity` pair, with a consistent `commodity_name`. Use player-side `price_buy` and `price_sell` in aUEC per SCU. Include at least one positive price. Omit an unavailable side or set it to zero. Optional `scu_buy` and `scu_sell` are supply and demand in SCU. Optional `date_modified` is the report time in Unix seconds. Omit it for unknown age. The app records the refresh time separately.
@@ -126,7 +156,7 @@ A correction replaces an earlier local report for the same terminal, commodity a
 ## Star Citizen telemetry
 
 1. In Star Citizen 5.0, open **Options → Comms, FOIP, VR & Head Tracking**. Set **Game Telemetry** to **Yes** and **Local Services Access** to **Local Only**. Actions and debug information can stay off.
-2. In Trade Finder, open **Settings → Telemetry**. If you previously selected `Game.log`, the app derives the default profile path from its installation directory. Otherwise select `StarCitizen/LIVE/user/client/0/Profiles/default/attributes.xml` inside your Proton prefix. You can also enter the in-game passphrase for this session. It overrides the profile until you quit.
+2. In Trade Finder, open **Settings → Telemetry**. If you previously selected `Game.log`, the app derives the default profile path from its installation directory. Otherwise use **Browse** to select `StarCitizen\LIVE\user\client\0\Profiles\default\attributes.xml` under your game installation on Windows, or the corresponding file inside your Proton prefix on Linux. You can also enter the in-game passphrase for this session. It overrides the profile until you quit.
 3. Save settings. The status bar shows your location and balance. Hover for the location hierarchy, record ID and flight details. The **Location & flight** overlay shows the ship, fuel levels, quantum destination and ETA when the game supplies them.
 
 Enable **Use my live balance as the trade budget** to calculate routes using your full balance, including zero. The manual budget stays saved and returns when the balance is unavailable. Cargo capacity, stock and commodity prices aren't part of the stream.
@@ -139,11 +169,13 @@ The planner uses the most specific visible location, with [English location name
 
 **Settings → Overlay** lets you select a monitor, change opacity and input behavior, and place the trade, location, cargo and market widgets. Click a widget in the preview or choose it from the list. Pick one of nine anchors and set pixel margins. Centered axes allow signed offsets. A disconnected screen falls back to the primary display.
 
-On X11 and XWayland, the following controls are available.
+On Windows, X11 and XWayland, the following controls are available.
 
 - `Ctrl+Shift+Space` toggles overlay visibility while enabled.
 - `Ctrl+Shift+X` temporarily toggles click-through. Saving settings or restarting restores the saved preference. Both toggles are also in the tray menu.
-- Click-through starts enabled. Turning it off can capture input across the monitor. Double-click the overlay to restore it.
+- Click-through starts enabled. Turning it off lets widgets receive clicks on Windows and can capture input across the monitor on X11. Double-click a widget to restore click-through.
+
+On Windows each widget is a separate topmost window. Use borderless or windowed mode if an exclusive fullscreen game covers the widgets.
 
 The X11 overlay uses an unmanaged window. On desktops without a compositor its bounds are clipped to visible widgets. Fullscreen stacking and global shortcuts can depend on the compositor and XWayland configuration. Try borderless mode if a fullscreen game covers the widgets. The companion does not inject into the game.
 

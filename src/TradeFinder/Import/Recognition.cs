@@ -21,11 +21,20 @@ internal static class Recognition
     {
         if (new FileInfo(path).Length > 20 * 1024 * 1024)
             throw new InvalidDataException("Choose a screenshot under 20 MB.");
+        var executable = "tesseract";
+        if (OperatingSystem.IsWindows())
+        {
+            var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "Tesseract-OCR", "tesseract.exe");
+            executable = File.Exists(installed) ? installed : "tesseract.exe";
+        }
         using var process = new Process
         {
-            StartInfo = new("tesseract")
+            StartInfo = new(executable)
             {
                 UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 ArgumentList = { path, "stdout", "-l", "eng", "--psm", "11", "-c", "hocr_char_boxes=1", "hocr" }

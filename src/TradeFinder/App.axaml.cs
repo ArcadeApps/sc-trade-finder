@@ -88,7 +88,9 @@ public partial class App : Application
                 window.Start();
                 input.IsEnabled = !window.Overlay.NativeWayland;
                 hasTray = await HasTray(tray);
-                if (!quitting && (desktop.Args?.Contains("--show") == true || !hasTray)) Show();
+                bool showOnLaunch = desktop.Args?.Contains("--show") == true ||
+                    (OperatingSystem.IsWindows() && desktop.Args?.Contains("--tray") != true);
+                if (!quitting && (showOnLaunch || !hasTray)) Show();
             });
         }
         base.OnFrameworkInitializationCompleted();

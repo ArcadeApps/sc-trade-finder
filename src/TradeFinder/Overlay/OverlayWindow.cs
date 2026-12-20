@@ -20,6 +20,7 @@ internal sealed class OverlayWindow
     private OverlaySettings layout;
     private Screens? screens;
     private Window? window;
+    private WindowsOverlay? windows;
     private X11Overlay? x11;
     private WaylandOverlay? wayland;
     private readonly Action<string> notify;
@@ -68,9 +69,12 @@ internal sealed class OverlayWindow
 
     public void Start(Window main, bool experimentalWayland)
     {
-        if (!OperatingSystem.IsLinux()) return;
+        var handle = main.TryGetPlatformHandle();
+        if (OperatingSystem.IsWindows() && handle is { HandleDescriptor: "HWND", Handle: not 0 })
+            windows = new(main, handle.Handle, Toggle, ToggleInput, notify);
+        else if (!OperatingSystem.IsLinux()) return;
         // The Wayland preference can fall back to X11 at startup. Only pass an XID to Xlib.
-        if (main.TryGetPlatformHandle() is { HandleDescriptor: "XID" })
+        else if (handle is { HandleDescriptor: "XID" })
             x11 = new(Toggle, ToggleInput);
         else if (experimentalWayland)
             NativeWayland = true;
@@ -92,6 +96,8 @@ internal sealed class OverlayWindow
         screens = null;
         canvas.LayoutUpdated -= ClipWidgets;
         CloseWindow();
+        windows?.Dispose();
+        windows = null;
         x11?.Dispose();
         x11 = null;
     }
@@ -101,7 +107,8 @@ internal sealed class OverlayWindow
     public void ToggleInput()
     {
         clickThrough = !clickThrough;
-        if (window != null) x11?.Input(clickThrough);
+        if (windows != null) Display();
+        else if (window != null) x11?.Input(clickThrough);
     }
 
     public void Apply(OverlaySettings settings)
@@ -116,6 +123,7 @@ internal sealed class OverlayWindow
 
     private void CloseWindow()
     {
+        windows?.Hide();
         wayland?.Dispose();
         wayland = null;
         if (window == null) return;
@@ -140,6 +148,11 @@ internal sealed class OverlayWindow
         if (screen == null || !ShouldShow)
         {
             CloseWindow();
+            return;
+        }
+        if (windows != null)
+        {
+            windows.Show(screen, canvas.Children, layout, clickThrough);
             return;
         }
         if (NativeWayland)
@@ -183,6 +196,18 @@ internal sealed class OverlayWindow
         x11.Raise();
     }
 
+    // Off-screen widgets have no layout manager to propagate a changed text height
+    // through the stack to the border. Remeasure both before sizing the native surface.
+    internal static PixelSize LayoutWidget(Control control, double scale)
+    {
+        if (control is Border { Child: { } content }) content.InvalidateMeasure();
+        control.InvalidateMeasure();
+        control.Measure(Size.Infinity);
+        var size = PixelSize.FromSize(control.DesiredSize, scale);
+        control.Arrange(new Rect(size.ToSize(scale)));
+        return size;
+    }
+
     private void ArrangeWidgets()
     {
         foreach (var control in canvas.Children) Place(control);
@@ -215,6 +240,7 @@ internal sealed class OverlayWindow
         values["market"].Text = planner.Book.FetchedAt is { } fetched
             ? $"{source} synced  ·  {Routes.Age(fetched)}\nVerify community prices in game."
             : $"Waiting for {source} prices";
+        windows?.Update();
         wayland?.Update();
     }
 }

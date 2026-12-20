@@ -34,10 +34,11 @@ internal sealed class PluginCatalog(Storage storage)
         {
             var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 1,
                 AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden };
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             foreach (var path in Directory.EnumerateFiles(storage.Plugins, "*", options).Order(StringComparer.Ordinal))
             {
-                bool script = path.EndsWith(".market", StringComparison.Ordinal);
-                if (!script && !path.EndsWith(".TradePlugin.dll", StringComparison.Ordinal)) continue;
+                bool script = ScriptPlugin.IsSupported(path);
+                if (!script && !path.EndsWith(".TradePlugin.dll", comparison)) continue;
                 if (!loaded.Add(path)) continue;
                 try
                 {
@@ -60,7 +61,15 @@ internal sealed class PluginCatalog(Storage storage)
 
     private static IMarketPlugin Load(string path)
     {
-        var assembly = new PluginContext(path).LoadFromAssemblyPath(path);
+        var context = new PluginContext(path);
+        Assembly assembly;
+        if (OperatingSystem.IsWindows())
+        {
+            // Loading from the path would lock the plugin DLL until the app exits.
+            using var stream = File.OpenRead(path);
+            assembly = context.LoadFromStream(stream);
+        }
+        else assembly = context.LoadFromAssemblyPath(path);
         var type = assembly.GetExportedTypes().Single(t => !t.IsAbstract && typeof(IMarketPlugin).IsAssignableFrom(t));
         return (IMarketPlugin)Activator.CreateInstance(type)!;
     }
