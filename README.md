@@ -38,7 +38,7 @@ Choose **Quit SC Trade Finder** in the tray menu to exit. If your desktop has no
 2. Enter your cargo capacity in SCU and your budget in aUEC.
 3. Pick one of the top 30 routes to see costs, revenue, profit, ROI and the age of each price report. The overlay follows your selection.
 
-Click **Compact** to shrink the planner. In **Settings → Appearance**, you can adjust text sizes for the planner, headings, details and profit figure.
+Click **Compact** to shrink the planner. In **Settings → Appearance**, you can adjust text sizes and choose colors for text, controls, the window background, route highlights, profits and warnings. You can reset planner colors, overlay colors and text sizes independently.
 
 ### Choose where to buy and sell
 
@@ -129,6 +129,8 @@ A missing location, loading screen or disconnect clears automatic matches. **Sim
 The app reads the [Game Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/) over local gRPC at `127.0.0.1:2942`. It sends no game actions. It saves only the profile path and budget preference. The passphrase and live data stay in memory. Clear both connection fields to disconnect.
 
 ## Overlay
+
+In **Settings → Appearance → Overlay colors**, choose title, text, background and border colors for all widgets. The sample updates as you edit. Click **Save settings** to apply the colors or **Reset overlay colors** to restore the defaults without changing the planner.
 
 Open **Settings → Overlay** to choose a monitor, adjust opacity and change how the widgets handle clicks. If you disconnect that monitor, the overlay moves to the primary display.
 

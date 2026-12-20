@@ -39,7 +39,7 @@
           <Image x:Name="Screenshot" Height="150" Stretch="Uniform" />
           <TextBox x:Name="Raw" Grid.Column="1" IsReadOnly="True" Height="150" AcceptsReturn="True" TextWrapping="Wrap" />
         </Grid>
-        <TextBlock x:Name="Status" Classes="detail" Foreground="#F6C781" />
+        <TextBlock x:Name="Status" Classes="detail" Foreground="{StaticResource Warning}" />
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="heading" Text="Prices per SCU" VerticalAlignment="Center" />
           <Button Classes="Outline" x:Name="Add" Content="+ Add price" Grid.Column="1" Click="AddManual" />
@@ -50,7 +50,7 @@
     <StackPanel Grid.Row="1" Spacing="10">
       <CheckBox x:Name="Reviewed" Content="I checked the terminal, time, direction and price of each selected row." />
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-        <TextBlock x:Name="Error" Classes="detail" Foreground="#F6C781" VerticalAlignment="Center" />
+        <TextBlock x:Name="Error" Classes="detail" Foreground="{StaticResource Warning}" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="Outline" Content="Cancel" Click="Cancel" />
         <Button Grid.Column="2" x:Name="Apply" Classes="Primary" Content="Apply selected prices" Click="Save" IsEnabled="False" />
       </Grid>

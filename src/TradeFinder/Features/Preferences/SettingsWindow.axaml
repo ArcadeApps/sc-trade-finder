@@ -37,7 +37,7 @@
             </Grid>
             <TextBlock Classes="detail" Text="Enable one or more providers. Routes are ranked together, with both prices from the same provider. Save settings to apply changes." />
             <StackPanel x:Name="PluginList" Spacing="10" />
-            <TextBlock Classes="detail" x:Name="PluginErrors" Foreground="#F6C781" IsVisible="False" />
+            <TextBlock Classes="detail" x:Name="PluginErrors" Foreground="{StaticResource Warning}" IsVisible="False" />
             <TextBlock Classes="heading" Text="Plugin directory" />
             <SelectableTextBlock x:Name="PluginPath" TextWrapping="Wrap" />
             <TextBlock Classes="detail" Text="Install trusted plugins only. Scanning loads .TradePlugin.dll files into the app. External market plugins run only when enabled and refreshed. Restart after updating or removing a plugin." />
@@ -86,10 +86,23 @@
       <TabItem Header="Appearance">
         <ScrollViewer>
           <StackPanel Margin="0,18,0,0" Spacing="14">
-            <TextBlock Classes="heading" Text="Text size" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="heading" Text="Planner colors" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" x:Name="ResetColorsButton" Content="Reset planner colors" Classes="Outline small" Click="ResetColors" />
+            </Grid>
+            <UniformGrid x:Name="ColorFields" Columns="2" ColumnSpacing="16" RowSpacing="10" />
+            <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+              <TextBlock Classes="heading" Text="Overlay colors" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" x:Name="ResetOverlayColorsButton" Content="Reset overlay colors" Classes="Outline small" Click="ResetOverlayColors" />
+            </Grid>
+            <UniformGrid x:Name="OverlayColorFields" Columns="2" ColumnSpacing="16" RowSpacing="10" />
+            <ContentControl x:Name="OverlaySample" HorizontalAlignment="Center" />
+            <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+              <TextBlock Classes="heading" Text="Text size" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="Reset sizes" Classes="Outline small" Click="ResetSizes" />
+            </Grid>
             <TextBlock Classes="detail" Text="Adjust each group between 80% and 200% in half-percent steps." />
             <StackPanel x:Name="Scales" Spacing="12" />
-            <Button Content="Reset sizes" Classes="Outline" HorizontalAlignment="Left" Click="Reset" />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -106,9 +119,9 @@
       </TabItem>
     </TabControl>
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-      <TextBlock Classes="detail" x:Name="Error" Foreground="#F6C781" VerticalAlignment="Center" />
+      <TextBlock Classes="detail" x:Name="Error" Foreground="{StaticResource Warning}" VerticalAlignment="Center" />
       <Button Grid.Column="1" Classes="Outline" Content="Cancel" Click="Cancel" />
-      <Button Grid.Column="2" Classes="Primary" Content="Save settings" Click="Save" />
+      <Button Grid.Column="2" x:Name="SaveButton" Classes="Primary" Content="Save settings" Click="Save" />
     </Grid>
   </Grid>
 </shad:Window>
