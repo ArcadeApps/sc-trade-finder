@@ -1,0 +1,47 @@
+<shad:Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shad="clr-namespace:ShadUI;assembly=ShadUI"
+             x:Class="TradeFinder.Shell.MainWindow" Title="SC Trade Finder" Icon="/Assets/icon.png"
+             Width="1120" Height="830" MinWidth="640" MinHeight="520" WindowStartupLocation="CenterScreen">
+  <shad:Window.LogoContent>
+    <Image Source="/Assets/icon.png" Width="20" Height="20" Margin="10,0,2,0" />
+  </shad:Window.LogoContent>
+  <shad:Window.RightWindowTitleBarContent>
+    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,0">
+      <Button x:Name="Compact" Classes="Ghost small" Content="Compact" Click="ToggleCompact" />
+      <Button Classes="Ghost small" Click="OpenSettings" Content="Settings" />
+    </StackPanel>
+  </shad:Window.RightWindowTitleBarContent>
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Margin="26,22" Spacing="18" MaxWidth="1320">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+          <TextBlock Classes="heading" FontSize="{DynamicResource PageSize}" Text="Trade planner" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" x:Name="History" Classes="Outline" Click="OpenHistory" />
+          <Button Grid.Column="2" x:Name="Import" Classes="Primary" Click="OpenImport">
+            <StackPanel Orientation="Horizontal" Spacing="9">
+              <Path Data="M0,5 V0 H5 M11,0 H16 V5 M16,11 V16 H11 M5,16 H0 V11 M2,8 H14"
+                    Stroke="#170E2C" StrokeThickness="1.6" VerticalAlignment="Center" />
+              <TextBlock Text="Import screenshot" Foreground="#170E2C" FontWeight="SemiBold" />
+            </StackPanel>
+          </Button>
+        </Grid>
+        <TextBlock x:Name="Notice" Classes="detail" Foreground="#F6C781" IsVisible="False" />
+        <TextBlock x:Name="MarketError" Classes="detail" Foreground="#F6C781" IsVisible="False" />
+        <ContentControl x:Name="PlanHost" HorizontalContentAlignment="Stretch" />
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="#30303D" Padding="18,10" Background="#14141D">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+        <Button Classes="Ghost small" Click="OpenSettings" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <Ellipse x:Name="Indicator" Width="7" Height="7" Fill="{StaticResource Accent}" />
+            <TextBlock x:Name="TelemetryStatus" Classes="detail" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="1" Classes="Ghost small" x:Name="SourceLink" Click="OpenSource" MaxWidth="190" />
+        <TextBlock Grid.Column="2" x:Name="Sync" Classes="detail" VerticalAlignment="Center" />
+        <Button Grid.Column="3" Classes="Outline small" x:Name="Refresh" Content="Refresh" />
+      </Grid>
+    </Border>
+  </Grid>
+</shad:Window>

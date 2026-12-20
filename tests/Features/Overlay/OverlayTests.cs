@@ -1,0 +1,68 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using TradeFinder.Features.Overlay;
+using TradeFinder.Shared;
+using Xunit;
+
+namespace TradeFinder.Tests;
+
+public class OverlayTests
+{
+    [AvaloniaFact]
+    public void OverlayRequiresBothVisibilityAndAnEnabledWidget()
+    {
+        var settings = new OverlaySettings { Enabled = false };
+        var overlay = new OverlayWindow(settings, _ => { });
+        Assert.False(overlay.ShouldShow);
+
+        settings.Enabled = true;
+        overlay.Apply(settings);
+        Assert.True(overlay.ShouldShow);
+        overlay.Toggle();
+        Assert.False(overlay.ShouldShow);
+        overlay.Toggle();
+        Assert.True(overlay.ShouldShow);
+
+        var empty = settings.Normalize();
+        foreach (var (key, widget) in empty.Widgets)
+            empty.Widgets[key] = widget with { Enabled = false };
+        overlay.Apply(empty);
+        Assert.False(overlay.ShouldShow);
+        overlay.Apply(settings);
+        Assert.True(overlay.ShouldShow);
+        overlay.Apply(settings with { Enabled = false });
+        Assert.False(overlay.ShouldShow);
+    }
+
+    [AvaloniaFact]
+    public void OffscreenWidgetResizesWhenRouteTextChanges()
+    {
+        var route = new TextBlock { Text = "Waiting" };
+        var widget = new Border { Width = 308, Child = new StackPanel { Children = { route } } };
+        var initial = OverlayWindow.LayoutWidget(widget, 1.5);
+        Assert.Equal(462, initial.Width);
+        route.Text = "Gold · 20 SCU\nDemo Mine → Demo Port\n1,200 aUEC";
+        var trade = OverlayWindow.LayoutWidget(widget, 1.5);
+        Assert.True(trade.Height > initial.Height);
+        route.Text = "Waiting";
+        Assert.Equal(initial, OverlayWindow.LayoutWidget(widget, 1.5));
+    }
+
+    [Fact]
+    public void WidgetAnchorsUseSignedCenterOffsetsAndClampToDisplay()
+    {
+        Assert.Equal(9, Widget.Anchors.Length);
+        foreach (var anchor in Widget.Anchors)
+        {
+            var widget = new Widget(true, anchor, -15, -20).Normalize("TopLeft");
+            Assert.Equal(anchor.EndsWith("Center") ? -15 : 0, widget.MarginX);
+            Assert.Equal(anchor.StartsWith("Center") ? -20 : 0, widget.MarginY);
+            var position = widget.Position(new(800, 600), new(200, 150));
+            Assert.InRange(position.X, 0, 600);
+            Assert.InRange(position.Y, 0, 450);
+        }
+        Assert.Equal(new Point(0, 0), new Widget(true, "BottomRight", 1000, 1000).Position(new(50, 50), new(60, 60)));
+        Assert.Equal(new Point(100, 150), new Widget(true, "Center", -50, 0).Position(new(400, 400), new(100, 100)));
+    }
+}

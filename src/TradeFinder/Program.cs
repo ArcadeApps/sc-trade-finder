@@ -1,4 +1,6 @@
 using Avalonia;
+using TradeFinder.Shared;
+using TradeFinder.Shell;
 
 namespace TradeFinder;
 
