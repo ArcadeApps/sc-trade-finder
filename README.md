@@ -188,8 +188,23 @@ dotnet test
 
 The tests cover runtime plugin discovery, configuration, multi-provider ranking, cache recovery, route calculations, filters, migration, telemetry, overlay placement, screenshot parsing and headless ShadUI controls. The HUR-L2 fixture checks five unit prices and two out-of-stock exclusions. For a real OCR check, set `SC_OCR_SAMPLE` to the absolute path of a high-contrast image containing `GOLD PRICE 1200 aUEC` and run `dotnet test`.
 
-To test against a live character, configure a profile, enter the game and run `SC_TELEMETRY_SMOKE=1 dotnet test`. This optional test reads the configured profile and requires a live actor balance. The client is generated at build time from the read-only subset in `src/TradeFinder/Telemetry/telemetry.proto`. Check field numbers and wire types against the [SDK reference](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/api/) when updating for a new patch.
+To test against a live character, configure a profile, enter the game and run `SC_TELEMETRY_SMOKE=1 dotnet test`. This optional test reads the configured profile and requires a live actor balance. The client is generated at build time from the read-only subset in `src/TradeFinder/Features/GameTelemetry/telemetry.proto`. Check field numbers and wire types against the [SDK reference](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/api/) when updating for a new patch.
 
-The desktop project is in `src/TradeFinder`. Views contain the Avalonia markup and event handlers. Sources, Trading, Telemetry, Overlay and Import contain the feature logic. Storage handles local persistence and the one-time Electron import.
+### Project structure
+
+The desktop app uses vertical slices. Start with the workflow you want to change in [Features](src/TradeFinder/Features). Its UI, logic and feature-specific resources live together. [Tests](tests/Features) follow the same folders.
+
+| Workflow | Where to start | Responsibilities |
+| --- | --- | --- |
+| Plan a trade | [RoutePlanning](src/TradeFinder/Features/RoutePlanning) | Route panel, terminal matching, filters, ranking and selection |
+| Refresh prices | [MarketSync](src/TradeFinder/Features/MarketSync) | Provider discovery, downloads, cancellation and cache fallback |
+| Import or remove a correction | [PriceReports](src/TradeFinder/Features/PriceReports) | Screenshot recognition, provider selection, review and price history |
+| Follow the player | [GameTelemetry](src/TradeFinder/Features/GameTelemetry) | Connection lifetime, gRPC protocol, location names and snapshots |
+| Display widgets | [Overlay](src/TradeFinder/Features/Overlay) | Widget rendering and native Windows, X11 and Wayland integration |
+| Configure the app | [Preferences](src/TradeFinder/Features/Preferences) | Settings drafts, plugin configuration, font scaling and overlay placement preview |
+
+[Program and App](src/TradeFinder) handle startup and the tray. The [main window](src/TradeFinder/Shell/MainWindow.axaml.cs) connects the slices. For example, when a provider finishes downloading, the market session publishes an update. The window passes the available markets to the planner, then refreshes the route panel and overlay. Features never call back into the shell directly.
+
+Keep code specific to a workflow in its slice. [Shared](src/TradeFinder/Shared) holds the settings and observation models, local storage, cache serialization and Electron migration. It has no dependency on the shell or features. The [plugin contract](src/TradeFinder.Plugins) stays in its own assembly so external providers can use it without referencing Avalonia.
 
 Not affiliated with Cloud Imperium Games, UEX or sc-trade.tools.
