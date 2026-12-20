@@ -26,7 +26,7 @@ public partial class SettingsWindow : ShadUI.Window
         options = CopyConfiguration(settings.PluginOptions);
         secrets = CopyConfiguration(settings.PluginSecrets);
         PopulatePlugins();
-        Experimental.IsVisible = OperatingSystem.IsLinux();
+        LinuxDisplay.IsVisible = OperatingSystem.IsLinux();
         Wayland.IsChecked = settings.ExperimentalWayland;
         Backend.Text = nativeWayland ? "Currently using Wayland." : "Currently using X11.";
         if (nativeWayland)
@@ -87,6 +87,7 @@ public partial class SettingsWindow : ShadUI.Window
         Error.Text = SaveRequested(this);
         ConfigurationChanged = false;
         if (Error.Text != null) return;
+        ThemeStatus.IsVisible = false;
         Saved.IsVisible = true;
         hideSaved = DispatcherTimer.RunOnce(() => Saved.IsVisible = false, TimeSpan.FromSeconds(2));
     }
@@ -106,6 +107,7 @@ public partial class SettingsWindow : ShadUI.Window
         settings.UseLiveBalance = LiveBalance.IsChecked == true;
         settings.Overlay = draft.Normalize();
         settings.Colors = colorPickers.ToDictionary(p => p.Key, p => Hex(p.Value.Color));
+        foreach (var (key, value) in themeColors) settings.Colors[key] = value;
         settings.FontScales = scales.ToDictionary(x => x.Key, x => (double)(x.Value.Value ?? 100.5m));
     }
 }

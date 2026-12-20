@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -12,6 +13,12 @@ public partial class SettingsWindow
 {
     private readonly Dictionary<string, NumericUpDown> scales = [];
     private readonly Dictionary<string, ColorPicker> colorPickers = [];
+    private readonly Dictionary<string, string> themeColors = [];
+    internal HttpClient? ThemeClient { private get; set; }
+
+    // These colors accompany the planner palette but have no individual pickers.
+    private static readonly string[] ThemeKeys =
+        ["PrimaryForegroundColor", "TitleBarBackgroundColor", "CardBackgroundColor", "BorderColor", "SelectionColor"];
 
     private static readonly (string Key, string Label, string Default)[] PlannerPalette =
     [
@@ -63,6 +70,10 @@ public partial class SettingsWindow
     {
         AddColorFields(settings, ColorFields, PlannerPalette);
         AddColorFields(settings, OverlayColorFields, OverlayPalette);
+        foreach (var key in ThemeKeys)
+            if (settings.Colors.TryGetValue(key, out var value)) themeColors[key] = value;
+        colorPickers["PrimaryColor"].ColorChanged += (_, _) => themeColors.Remove("PrimaryForegroundColor");
+        ThemePreset.TextChanging += (_, _) => ThemeStatus.IsVisible = false;
         var sample = new TextBlock { Text = $"{settings.Cargo:N0} SCU available\n{settings.Budget:N0} aUEC budget" };
         OverlaySample.Content = OverlayWindow.CreateWidget("cargo", sample, key =>
         {
@@ -99,6 +110,45 @@ public partial class SettingsWindow
         }
     }
 
+    private async void ImportTheme(object? sender, RoutedEventArgs e)
+    {
+        using var cancellation = new CancellationTokenSource();
+        void Cancel(object? sender, EventArgs args) => cancellation.Cancel();
+        void EnableEditing(bool enabled)
+        {
+            ImportThemeButton.IsEnabled = enabled;
+            ThemePreset.IsEnabled = enabled;
+            IncludeOverlay.IsEnabled = enabled;
+            Appearance.IsEnabled = enabled;
+            SaveButton.IsEnabled = enabled;
+        }
+
+        Closed += Cancel;
+        EnableEditing(false);
+        Saved.IsVisible = false;
+        ThemeStatus.IsVisible = true;
+        ThemeStatus.Text = "Downloading colors…";
+        try
+        {
+            var colors = await ShadcnTheme.Download(ThemePreset.Text ?? "", cancellation.Token, ThemeClient);
+            if (cancellation.IsCancellationRequested) return;
+            foreach (var (key, _, _) in PlannerPalette) colorPickers[key].Color = colors[key];
+            if (IncludeOverlay.IsChecked == true)
+                foreach (var (key, _, _) in OverlayPalette) colorPickers[key].Color = colors[key];
+            foreach (var key in ThemeKeys) themeColors[key] = Hex(colors[key]);
+            ThemeStatus.Text = "Colors imported. Review them in Appearance, then click Save settings to apply.";
+        }
+        catch (InvalidDataException ex) { ThemeStatus.Text = ex.Message; }
+        catch (JsonException) { ThemeStatus.Text = "shadcn returned an unreadable preset."; }
+        catch (OperationCanceledException) { ThemeStatus.Text = "The download timed out. Try again."; }
+        catch (HttpRequestException) { ThemeStatus.Text = "Could not download the preset. Check your connection and try again."; }
+        finally
+        {
+            Closed -= Cancel;
+            EnableEditing(true);
+        }
+    }
+
     internal static void ApplyAppearance(Settings settings)
     {
         ApplyColors(settings.Colors);
@@ -117,6 +167,8 @@ public partial class SettingsWindow
 
     private void ResetColors(object? sender, RoutedEventArgs e)
     {
+        themeColors.Clear();
+        ThemeStatus.IsVisible = false;
         foreach (var (key, _, fallback) in PlannerPalette) colorPickers[key].Color = Color.Parse(fallback);
     }
 
@@ -135,7 +187,23 @@ public partial class SettingsWindow
         resources["PrimaryColor75"] = Color.FromArgb(191, primary.R, primary.G, primary.B);
         resources["PrimaryColor50"] = Color.FromArgb(128, primary.R, primary.G, primary.B);
         resources["PrimaryColor10"] = Color.FromArgb(25, primary.R, primary.G, primary.B);
-        resources["PrimaryForegroundColor"] = Luminance(primary) < 0.19 ? Colors.White : Color.Parse("#170E2C");
+        resources["PrimaryForegroundColor"] = ReadColor(colors.GetValueOrDefault("PrimaryForegroundColor"),
+            Luminance(primary) < 0.19 ? "#FFFFFF" : "#170E2C");
+
+        var card = colors.GetValueOrDefault("CardBackgroundColor");
+        var border = colors.GetValueOrDefault("BorderColor");
+        var selection = colors.GetValueOrDefault("SelectionColor");
+        resources["TitleBarBackgroundColor"] = ReadColor(colors.GetValueOrDefault("TitleBarBackgroundColor"), "#14141D");
+        resources["CardBackgroundColor"] = ReadColor(card, "#171721");
+        resources["EmptyCardColor"] = ReadColor(card, "#191625");
+        resources["RecommendationColor"] = ReadColor(card, "#1B1829");
+        resources["ProfitPanelColor"] = card == null ? Color.Parse("#12151E") : resources["WindowBackgroundColor"];
+        resources["BorderColor"] = ReadColor(border, "#323240");
+        resources["EmptyBorderColor"] = ReadColor(border, "#39304F");
+        resources["RecommendationBorderColor"] = ReadColor(border, "#42365E");
+        resources["StatusBorderColor"] = ReadColor(border, "#30303D");
+        resources["SelectionColor"] = ReadColor(selection, "#211E31");
+        resources["SelectedRowColor"] = ReadColor(selection, "#29223F");
     }
 
     private static double Luminance(Color color)

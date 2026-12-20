@@ -76,7 +76,7 @@
         </Grid>
       </StackPanel>
     </shad:Card>
-    <shad:Card x:Name="EmptyCard" Padding="28" Background="#191625" BorderBrush="#39304F">
+    <shad:Card x:Name="EmptyCard" Padding="28" Background="{DynamicResource EmptyCardColor}" BorderBrush="{DynamicResource EmptyBorderColor}">
       <StackPanel Spacing="12" HorizontalAlignment="Center">
         <TextBlock x:Name="EmptyTitle" Classes="heading" HorizontalAlignment="Center" TextWrapping="Wrap" />
         <TextBlock x:Name="EmptyHint" Classes="detail" TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="490" />
@@ -86,7 +86,7 @@
         </WrapPanel>
       </StackPanel>
     </shad:Card>
-    <shad:Card x:Name="Recommendation" BorderBrush="#42365E" Background="#1B1829" Padding="22">
+    <shad:Card x:Name="Recommendation" BorderBrush="{DynamicResource RecommendationBorderColor}" Background="{DynamicResource RecommendationColor}" Padding="22">
       <StackPanel Spacing="18">
         <Grid x:Name="Summary" RowDefinitions="Auto,Auto" ColumnDefinitions="1.6*,*" ColumnSpacing="24">
           <StackPanel x:Name="Journey" Spacing="10">
@@ -108,7 +108,7 @@
               </StackPanel>
             </Grid>
           </StackPanel>
-          <Border x:Name="ProfitPanel" Grid.Column="1" CornerRadius="10" Padding="18,14" Background="#12151E">
+          <Border x:Name="ProfitPanel" Grid.Column="1" CornerRadius="10" Padding="18,14" Background="{DynamicResource ProfitPanelColor}">
             <StackPanel Spacing="6">
               <TextBlock Classes="label" Text="EST. PROFIT  ·  aUEC" TextWrapping="Wrap" />
               <TextBlock x:Name="Profit" FontSize="{DynamicResource ProfitSize}" FontWeight="Bold"

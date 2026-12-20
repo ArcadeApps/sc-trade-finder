@@ -65,7 +65,22 @@
             </Grid>
             <TextBlock Classes="detail" Text="Drag to move a widget, or choose an anchor below. Hold Shift when dropping to allow overlap." />
             <Viewbox Height="248" Stretch="Uniform">
-              <Canvas x:Name="Preview" Background="#211E30" />
+              <Canvas x:Name="Preview" Background="{DynamicResource CardBackgroundColor}">
+                <Canvas.Styles>
+                  <Style Selector="Border">
+                    <Setter Property="Background" Value="{DynamicResource BorderColor}" />
+                  </Style>
+                  <Style Selector="Border.selected">
+                    <Setter Property="Background" Value="{DynamicResource PrimaryColor}" />
+                  </Style>
+                  <Style Selector="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource ForegroundColor}" />
+                  </Style>
+                  <Style Selector="Border.selected TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundColor}" />
+                  </Style>
+                </Canvas.Styles>
+              </Canvas>
             </Viewbox>
             <TextBlock x:Name="OverlapWarning" Classes="detail" Foreground="{StaticResource Warning}" IsVisible="False" />
             <Grid ColumnDefinitions="1.25*,Auto,*" ColumnSpacing="12">
@@ -119,7 +134,7 @@
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem Header="Appearance">
+      <TabItem x:Name="Appearance" Header="Appearance">
         <ScrollViewer>
           <StackPanel Margin="0,18,0,0" Spacing="14">
             <Grid ColumnDefinitions="*,Auto">
@@ -145,11 +160,22 @@
       <TabItem x:Name="Experimental" Header="Experimental">
         <ScrollViewer>
           <StackPanel Margin="0,18,0,0" Spacing="12">
-            <TextBlock Classes="heading" Text="Linux display" />
-            <CheckBox x:Name="Wayland" Content="Use native Wayland (experimental)" />
-            <TextBlock Classes="detail" Text="Save, quit from the tray and restart to apply. X11 is the default and is used if Wayland is unavailable." />
-            <TextBlock Classes="detail" Text="Wayland widgets require layer-shell support and always let clicks through. Use the tray to toggle visibility. Global shortcuts are available on X11 only." />
-            <TextBlock x:Name="Backend" Classes="detail" />
+            <TextBlock Classes="heading" Text="Import a shadcn theme" />
+            <TextBlock Classes="detail" Text="Paste a link from ui.shadcn.com/create or a preset code to download its dark colors for the planner. Text sizes stay the same." />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <TextBox x:Name="ThemePreset" MaxLength="2048" PlaceholderText="https://ui.shadcn.com/create?preset=…"
+                       AutomationProperties.Name="shadcn Create link or preset code" />
+              <Button Grid.Column="1" x:Name="ImportThemeButton" Classes="Outline" Content="Import colors" Click="ImportTheme" />
+            </Grid>
+            <CheckBox x:Name="IncludeOverlay" Content="Also replace overlay colors" />
+            <TextBlock x:Name="ThemeStatus" Classes="detail" IsVisible="False" />
+            <StackPanel x:Name="LinuxDisplay" Spacing="12" Margin="0,10,0,0">
+              <TextBlock Classes="heading" Text="Linux display" />
+              <CheckBox x:Name="Wayland" Content="Use native Wayland (experimental)" />
+              <TextBlock Classes="detail" Text="Save, quit from the tray and restart to apply. X11 is the default and is used if Wayland is unavailable." />
+              <TextBlock Classes="detail" Text="Wayland widgets require layer-shell support and always let clicks through. Use the tray to toggle visibility. Global shortcuts are available on X11 only." />
+              <TextBlock x:Name="Backend" Classes="detail" />
+            </StackPanel>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

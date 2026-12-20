@@ -272,9 +272,6 @@ public partial class SettingsWindow
     private static Size TileSize(string id) =>
         new(OverlayWindow.WidgetWidth, id switch { "route" => 136, "location" => 116, _ => 96 });
 
-    private static readonly IBrush SelectedTile = Brush.Parse("#7551CF");
-    private static readonly IBrush OtherTile = Brush.Parse("#474158");
-
     private void Draw()
     {
         var opacity = (double)(Alpha.Value ?? 90) / 100;
@@ -295,7 +292,7 @@ public partial class SettingsWindow
             tile.BorderBrush = conflicts.Contains(id) ? OverlapWarning.Foreground : null;
             tile.Width = size.Width;
             tile.Height = size.Height;
-            tile.Background = id == Key ? SelectedTile : OtherTile;
+            tile.Classes.Set("selected", id == Key);
             tile.Opacity = widget.Enabled ? opacity : 0.45;
             var point = placed.TryGetValue(id, out var rect) ? rect.Position : widget.Position(display.Size, size);
             Canvas.SetLeft(tile, point.X);

@@ -16,6 +16,12 @@ Click **Compact** to shrink the planner. In **Settings → Appearance**, you can
 
 Click **Save settings** to apply changes and keep editing on the same tab. **Close** discards edits made since the last save.
 
+### Import a shadcn theme
+
+In **Settings → Experimental**, paste a [shadcn Create link](https://ui.shadcn.com/create?preset=b3vYglS8no) or its preset code, such as `b3vYglS8no`. Select **Also replace overlay colors** if you want the widgets to match. Click **Import colors** to download the preset’s dark palette from ui.shadcn.com.
+
+Review or adjust the colors in **Appearance**, then click **Save settings**. Trade Finder stores the colors locally and leaves fonts and text sizes unchanged. Use **Reset planner colors** to restore the original theme. Overlay colors have their own reset button.
+
 ## Upgrading from Electron
 
 Quit the Electron app before your first launch. Trade Finder reads your settings and imports local storage from a temporary copy of the packaged app's LevelDB database. It leaves the original files in place.

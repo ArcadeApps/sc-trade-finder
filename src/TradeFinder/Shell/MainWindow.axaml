@@ -30,7 +30,7 @@
         <ContentControl x:Name="PlanHost" HorizontalContentAlignment="Stretch" />
       </StackPanel>
     </ScrollViewer>
-    <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="#30303D" Padding="18,10" Background="#14141D">
+    <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource StatusBorderColor}" Padding="18,10" Background="{DynamicResource TitleBarBackgroundColor}">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
         <Button Classes="Ghost small" Click="OpenSettings" HorizontalAlignment="Left">
           <StackPanel Orientation="Horizontal" Spacing="9">
