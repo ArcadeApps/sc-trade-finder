@@ -34,7 +34,7 @@ Choose **Quit SC Trade Finder** in the tray menu to exit. If your desktop has no
 
 ## Find a trade
 
-1. In **Simple** mode, the planner compares all buy terminals that match your [live location](#star-citizen-telemetry) and finds buyers in the same system. Without telemetry, click **Select manually** to pick a starting terminal.
+1. **Simple** mode requires your [live location](#star-citizen-telemetry). Click **Set up telemetry** for connection instructions. The planner compares all buy terminals that match your location and finds buyers in the same system.
 2. Enter your cargo capacity in SCU and your budget in aUEC.
 3. Pick one of the top 30 routes to see costs, revenue, profit, ROI and the age of each price report. The overlay follows your selection.
 
@@ -124,7 +124,7 @@ With **Use my live balance as the trade budget** on, the planner uses your full 
 
 The planner uses the most specific location the game shows. It looks up [English location names](https://github.com/Dymerz/StarCitizen-Localization/blob/main/data/Localization/english/global.ini) for known record IDs and uses the game's display name for the rest.
 
-A missing location, loading screen or disconnect clears automatic matches. You can still pick a terminal manually. The app retries dropped connections and rereads your profile on reconnect. If the game rejects the passphrase, enter a new one in settings or wait for the game to update your profile.
+A missing location, loading screen or disconnect clears automatic matches. **Simple** mode waits for a new location. To pick a terminal manually, switch to **Advanced** and turn off **Follow telemetry**. The app retries dropped connections and rereads your profile on reconnect. If the game rejects the passphrase, enter a new one in settings or wait for the game to update your profile.
 
 The app reads the [Game Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/) over local gRPC at `127.0.0.1:2942`. It sends no game actions. It saves only the profile path and budget preference. The passphrase and live data stay in memory. Clear both connection fields to disconnect.
 

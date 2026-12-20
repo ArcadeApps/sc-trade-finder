@@ -71,8 +71,8 @@
       <StackPanel Spacing="12" HorizontalAlignment="Center">
         <TextBlock x:Name="EmptyTitle" Classes="heading" HorizontalAlignment="Center" TextWrapping="Wrap" />
         <TextBlock x:Name="EmptyHint" Classes="detail" TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="490" />
-        <WrapPanel HorizontalAlignment="Center">
-          <Button x:Name="Setup" Classes="Primary" Content="Set up telemetry" Margin="0,0,8,0" />
+        <WrapPanel HorizontalAlignment="Center" ItemSpacing="8">
+          <Button x:Name="Setup" Classes="Primary" Content="Set up telemetry" />
           <Button x:Name="Manual" Classes="Outline" Content="Select manually" />
         </WrapPanel>
       </StackPanel>

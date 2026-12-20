@@ -7,6 +7,8 @@ namespace TradeFinder.Features.GameTelemetry;
 
 internal sealed class TelemetryMonitor(string profile, string passphrase)
 {
+    private static readonly TelemetrySnapshot RejectedPassphrase =
+        new(Status: "Telemetry passphrase rejected · Check Settings", NeedsSetup: true);
     private volatile TelemetrySnapshot latest = new(Status: "Connecting to Star Citizen…");
     private string? rejected;
     public TelemetrySnapshot Latest => latest;
@@ -28,7 +30,7 @@ internal sealed class TelemetryMonitor(string profile, string passphrase)
     {
         if (passphrase.Length == 0 && profile.Length == 0)
         {
-            latest = new(Status: "Set up telemetry in Settings");
+            latest = new(Status: "Set up telemetry in Settings", NeedsSetup: true);
             return;
         }
 
@@ -51,20 +53,19 @@ internal sealed class TelemetryMonitor(string profile, string passphrase)
             try { key = ReadPassphrase(profile); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException or ArgumentException)
             {
-                latest = new(Status: "Cannot read game profile · Check Settings");
+                latest = new(Status: "Cannot read game profile · Check Settings", NeedsSetup: true);
                 return true;
             }
         }
         if (!Valid(key))
         {
-            latest = new(Status: "Check the game telemetry passphrase in Settings");
+            latest = new(Status: "Check the game telemetry passphrase in Settings", NeedsSetup: true);
             return true;
         }
 
-        const string rejectedMessage = "Telemetry passphrase rejected · Check Settings";
         if (key == rejected)
         {
-            latest = new(Status: rejectedMessage);
+            latest = RejectedPassphrase;
             return true;
         }
         try
@@ -75,7 +76,7 @@ internal sealed class TelemetryMonitor(string profile, string passphrase)
         catch (RpcException ex) when (ex.StatusCode == StatusCode.Unauthenticated)
         {
             rejected = key;
-            latest = new(Status: rejectedMessage);
+            latest = RejectedPassphrase;
             return passphrase.Length == 0;
         }
         catch (RpcException ex)

@@ -143,6 +143,7 @@ public class TelemetryTests
         var missing = new TelemetryMonitor(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()), "");
         var task = missing.Run(cancel.Token);
         Assert.Contains("Cannot read", missing.Latest.Label);
+        Assert.True(missing.Latest.NeedsSetup);
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
     }
@@ -186,6 +187,7 @@ public class TelemetryTests
             var monitor = new TelemetryMonitor(path, "");
             Assert.True(await monitor.ConnectOnce(client, token));
             Assert.Contains("rejected", monitor.Latest.Label);
+            Assert.True(monitor.Latest.NeedsSetup);
             Assert.True(await monitor.ConnectOnce(client, token));
             Assert.Equal(["Bearer old"], client.Headers);
 
@@ -200,6 +202,7 @@ public class TelemetryTests
             Assert.True(await monitor.ConnectOnce(client, token));
             Assert.Null(monitor.Latest.Name);
             Assert.Null(monitor.Latest.Balance);
+            Assert.False(monitor.Latest.NeedsSetup);
             Assert.True(await monitor.ConnectOnce(client, token));
             Assert.Equal(2, frames);
             Assert.Equal(["Bearer old", "Bearer new", "Bearer new"], client.Headers);

@@ -5,7 +5,8 @@ using TradeFinder.Telemetry;
 namespace TradeFinder.Features.GameTelemetry;
 
 internal sealed record TelemetrySnapshot(string? Name = null, string? Id = null, string? SystemName = null,
-    string? Hierarchy = null, long? Balance = null, string? Vehicle = null, string? Travel = null, string? Status = null)
+    string? Hierarchy = null, long? Balance = null, string? Vehicle = null, string? Travel = null, string? Status = null,
+    bool NeedsSetup = false)
 {
     internal record Catalog(Dictionary<string, string> LocationNames, Dictionary<string, string> LocationAliases);
     private static readonly Catalog Names = Load();

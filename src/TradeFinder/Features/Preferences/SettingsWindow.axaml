@@ -7,7 +7,8 @@
         <ScrollViewer>
           <StackPanel Spacing="16" Margin="0,18,0,0">
             <TextBlock Classes="heading" Text="Star Citizen telemetry" />
-            <TextBlock Classes="detail" Text="In Star Citizen, open Options → Comms, FOIP, VR &amp; Head Tracking. Set Game Telemetry to Yes and keep Local Services Access on Local Only. Actions and debug info can stay off." />
+            <TextBlock Classes="detail" Text="1. In Star Citizen, open Options → Comms, FOIP, VR &amp; Head Tracking. Set Game Telemetry to Yes and Local Services Access to Local Only. Actions and debug info can stay off." />
+            <TextBlock Classes="detail" Text="2. Click Browse to select your default profile (attributes.xml), or enter the passphrase shown in the game’s telemetry settings." />
             <shad:Card>
               <StackPanel Spacing="12">
                 <TextBlock Classes="label" Text="GAME PROFILE  ·  ATTRIBUTES.XML" />
@@ -21,6 +22,7 @@
                 <TextBlock Classes="detail" Text="A typed passphrase overrides the profile until you quit. Clear both fields to disconnect. Trade Finder only reads telemetry on 127.0.0.1:2942." />
               </StackPanel>
             </shad:Card>
+            <TextBlock Classes="detail" Text="3. Click Save settings and enter the game. Your location will appear in the planner as soon as Star Citizen reports it." />
             <CheckBox x:Name="LiveBalance" Content="Use my live balance as the trade budget" />
             <TextBlock Classes="detail" Text="While connected, use your full aUEC balance for route estimates. Your manual budget returns when the balance is unavailable. Enter cargo capacity manually." />
           </StackPanel>

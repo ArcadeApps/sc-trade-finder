@@ -30,12 +30,7 @@ public partial class RoutePanel : UserControl
         BothDirections.IsChecked = settings.BothDirections;
         Simple.Click += (_, _) => ChangeSettings(() => settings.FilterMode = "simple");
         Advanced.Click += (_, _) => ChangeSettings(() => settings.FilterMode = "advanced");
-        Manual.Click += (_, _) => ChangeSettings(() =>
-        {
-            settings.FilterMode = "advanced";
-            settings.LocationMode = "manual";
-            Automatic.IsChecked = false;
-        });
+        Manual.Click += (_, _) => Automatic.IsChecked = false;
         Automatic.IsCheckedChanged += (_, _) => ChangeSettings(() =>
             settings.LocationMode = Automatic.IsChecked == true ? "auto" : "manual");
         SameSystem.IsCheckedChanged += (_, _) => ChangeSettings(() =>
@@ -179,25 +174,31 @@ public partial class RoutePanel : UserControl
     {
         var waitingForLocation = planner.Automatic && planner.Telemetry.Name == null;
         var telemetryConfigured = settings.TelemetryProfile.Length > 0 || settings.SessionPassphrase.Length > 0;
-        EmptyCard.IsVisible = !(waitingForLocation && telemetryConfigured);
+        var showSetup = waitingForLocation && (!telemetryConfigured || planner.Telemetry.NeedsSetup);
+        var noMatch = planner.Automatic && !waitingForLocation && planner.Book.Entries.Length > 0 && planner.Choices.Length == 0;
+        EmptyCard.IsVisible = !waitingForLocation || showSetup;
+        Setup.IsVisible = showSetup;
+        Manual.IsVisible = !planner.Simple && (showSetup || noMatch);
         if (!EmptyCard.IsVisible) return;
 
-        Setup.IsVisible = Manual.IsVisible = waitingForLocation;
         if (waitingForLocation)
         {
-            EmptyTitle.Text = "Set your starting location";
-            EmptyHint.Text = "Enable Game Telemetry in Star Citizen and connect in Settings, or choose a terminal manually.";
+            EmptyTitle.Text = planner.Simple ? "Connect to Star Citizen" : "Set your starting location";
+            EmptyHint.Text = planner.Simple
+                ? "Simple mode uses your live location. Enable Game Telemetry in Star Citizen, then select your attributes.xml profile or enter the in-game passphrase in Settings."
+                : "Enable Game Telemetry in Star Citizen and connect in Settings, or choose a terminal manually.";
         }
         else if (planner.Book.Entries.Length == 0)
         {
             EmptyTitle.Text = "Waiting for market data";
             EmptyHint.Text = $"Refresh to load prices and terminals from {sourceLabel}.";
         }
-        else if (planner.Automatic && planner.Choices.Length == 0)
+        else if (noMatch)
         {
-            Manual.IsVisible = true;
             EmptyTitle.Text = "No matching trade terminal";
-            EmptyHint.Text = $"No active provider has an available terminal matching {planner.Telemetry.Name}. Choose a terminal manually or wait for the next detection.";
+            EmptyHint.Text = $"No active provider has an available terminal matching {planner.Telemetry.Name}. " +
+                (planner.Simple ? "The planner will check again when your location changes."
+                    : "Choose a terminal manually or wait for the next detection.");
         }
         else (EmptyTitle.Text, EmptyHint.Text) = NoRouteMessage();
     }

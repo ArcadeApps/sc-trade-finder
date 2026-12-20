@@ -1,5 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using TradeFinder.Features.Preferences;
+using TradeFinder.Features.RoutePlanning;
 using TradeFinder.Shared;
 using TradeFinder.Shell;
 using Xunit;
@@ -109,7 +112,69 @@ public class RoutePanelTests : IDisposable
         var window = new MainWindow(new Storage(temp.FullName), (settings, SampleMarket.Create(), null));
         window.Show();
         Assert.Equal(visible, window.Plan.FindControl<ShadUI.Card>("EmptyCard")!.IsVisible);
+        Assert.Equal(visible, window.Plan.FindControl<Button>("Setup")!.IsVisible);
+        Assert.False(window.Plan.FindControl<Button>("Manual")!.IsVisible);
         window.Stop();
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SimpleModeOpensTelemetrySetupAndKeepsManualSelectionInAdvanced()
+    {
+        var settings = new Settings { FilterMode = "advanced", LocationMode = "auto", Origin = 1 };
+        var window = new MainWindow(new Storage(temp.FullName), (settings, SampleMarket.Create(), null));
+        window.Show();
+        var panel = window.Plan;
+        var manual = panel.FindControl<Button>("Manual")!;
+        var recommendation = panel.FindControl<ShadUI.Card>("Recommendation")!;
+        Assert.True(manual.IsVisible);
+        manual.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(recommendation.IsVisible);
+
+        panel.FindControl<Button>("Simple")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(recommendation.IsVisible);
+        Assert.False(panel.FindControl<Grid>("LocationRow")!.IsVisible);
+        Assert.False(manual.IsVisible);
+        Assert.Contains("Game Telemetry", panel.FindControl<TextBlock>("EmptyHint")!.Text);
+        panel.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
+        Assert.Equal(0, dialog.FindControl<TabControl>("Tabs")!.SelectedIndex);
+        dialog.Close();
+
+        panel.FindControl<Button>("Advanced")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(recommendation.IsVisible);
+        Assert.Equal(1, settings.Origin);
+        window.Stop();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SimpleModeUsesOnlyLiveMatchesAndOffersSetupOnCredentialErrors()
+    {
+        var planner = new Planner(new Settings { Origin = 1, TelemetryProfile = "/game/attributes.xml" });
+        planner.SetMarket(SampleMarket.Create());
+        var panel = new RoutePanel(planner);
+        var setup = panel.FindControl<Button>("Setup")!;
+        var manual = panel.FindControl<Button>("Manual")!;
+
+        planner.Detect(new("Area18"));
+        panel.ShowTrade("Test");
+        Assert.True(panel.FindControl<ShadUI.Card>("Recommendation")!.IsVisible);
+
+        planner.Detect(new("Levski"));
+        panel.ShowTrade("Test");
+        Assert.Null(planner.Origin);
+        Assert.False(manual.IsVisible);
+        Assert.False(setup.IsVisible);
+        var hint = panel.FindControl<TextBlock>("EmptyHint")!.Text;
+        Assert.Contains("Levski", hint);
+        Assert.DoesNotContain("manually", hint);
+
+        planner.Detect(new(Status: "Cannot read game profile", NeedsSetup: true));
+        panel.ShowTrade("Test");
+        Assert.Null(planner.Active);
+        Assert.True(panel.FindControl<ShadUI.Card>("EmptyCard")!.IsVisible);
+        Assert.True(setup.IsVisible);
+        Assert.False(manual.IsVisible);
     }
 }
