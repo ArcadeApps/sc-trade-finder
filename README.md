@@ -18,7 +18,7 @@
 
 - [Compare cargo runs](docs/usage/README.md) by profit and return on investment for your available cargo space and budget.
 - [Connect to Star Citizen](docs/usage/telemetry.md) to fill in your location, ship and balance automatically.
-- [Check prices](docs/usage/prices.md) from UEX or sc-trade.tools and correct them locally from terminal screenshots.
+- [Check prices](docs/usage/prices.md) from UEX, sc-trade.tools or bring your own via custom plugins and correct them locally from terminal screenshots.
 - [Keep your route on screen](docs/usage/overlay.md) alongside fuel levels and your estimated arrival time.
 
 ## Install
