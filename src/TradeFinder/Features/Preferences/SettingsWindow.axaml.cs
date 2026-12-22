@@ -43,8 +43,8 @@ public partial class SettingsWindow : ShadUI.Window
         Passphrase.Text = settings.SessionPassphrase;
         LiveBalance.IsChecked = settings.UseLiveBalance;
         draft = settings.Overlay.Normalize();
-        InitializeOverlay();
         InitializeAppearance(settings);
+        InitializeOverlay();
     }
 
     private async void Browse(object? sender, RoutedEventArgs e)

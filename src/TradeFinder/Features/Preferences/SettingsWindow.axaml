@@ -147,10 +147,27 @@
               <Button Grid.Column="1" x:Name="ResetOverlayColorsButton" Content="Reset overlay colors" Classes="Outline small" Click="ResetOverlayColors" />
             </Grid>
             <UniformGrid x:Name="OverlayColorFields" Columns="2" ColumnSpacing="16" RowSpacing="10" />
-            <ContentControl x:Name="OverlaySample" HorizontalAlignment="Center" />
             <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-              <TextBlock Classes="heading" Text="Text size" TextWrapping="Wrap" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Content="Reset sizes" Classes="Outline small" Click="ResetSizes" />
+              <TextBlock Classes="heading" Text="Overlay text size" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" x:Name="ResetOverlaySizesButton" Content="Reset overlay sizes" Classes="Outline small" Click="ResetOverlaySizes" />
+            </Grid>
+            <TextBlock Classes="detail" Text="Adjust each widget between 80% and 200% in half-percent steps." />
+            <Grid ColumnDefinitions="1.6*,*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="6">
+              <TextBlock Classes="label" Text="WIDGET" />
+              <TextBlock Grid.Column="1" Classes="label" Text="TITLE  ·  %" />
+              <TextBlock Grid.Column="2" Classes="label" Text="BODY  ·  %" />
+              <ComboBox Grid.Row="1" x:Name="SizeWidget" AutomationProperties.Name="Widget to resize" />
+              <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="OverlayTitleScale" AutomationProperties.Name="Widget title size (%)"
+                             Minimum="80" Maximum="200" Increment="0.5" FormatString="0.0" />
+              <NumericUpDown Grid.Row="1" Grid.Column="2" x:Name="OverlayTextScale" AutomationProperties.Name="Widget body size (%)"
+                             Minimum="80" Maximum="200" Increment="0.5" FormatString="0.0" />
+            </Grid>
+            <ContentControl x:Name="OverlaySample" HorizontalAlignment="Center" />
+            <Button x:Name="CopyOverlaySizesButton" Content="Use these sizes for all widgets" HorizontalAlignment="Center"
+                    Classes="Outline small" Click="CopyOverlaySizes" />
+            <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+              <TextBlock Classes="heading" Text="Planner text size" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="Reset planner sizes" Classes="Outline small" Click="ResetSizes" />
             </Grid>
             <TextBlock Classes="detail" Text="Adjust each group between 80% and 200% in half-percent steps." />
             <StackPanel x:Name="Scales" Spacing="12" />

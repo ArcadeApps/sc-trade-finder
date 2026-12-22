@@ -8,7 +8,8 @@ public enum StackDirection { Down, Up, Right, Left }
 
 public record AnchorStack(StackDirection Direction, double Gap = 8);
 
-public record Widget(bool Enabled, string Anchor, double MarginX = 24, double MarginY = 24)
+public record Widget(bool Enabled, string Anchor, double MarginX = 24, double MarginY = 24,
+    double TitleScale = 100, double TextScale = 100)
 {
     public const string Free = "Free";
     public double? X { get; init; }
@@ -32,7 +33,7 @@ public record Widget(bool Enabled, string Anchor, double MarginX = 24, double Ma
         }
         var x = Math.Clamp(MarginX, anchor.EndsWith("Left") || anchor.EndsWith("Right") ? 0 : -10000, 10000);
         var y = Math.Clamp(MarginY, anchor.StartsWith("Top") || anchor.StartsWith("Bottom") ? 0 : -10000, 10000);
-        var widget = new Widget(Enabled, anchor, x, y);
+        var widget = new Widget(Enabled, anchor, x, y, Settings.NormalizeScale(TitleScale), Settings.NormalizeScale(TextScale));
         if (anchor != Free) return widget;
         return widget with
         {

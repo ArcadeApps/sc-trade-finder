@@ -9,7 +9,6 @@ namespace TradeFinder.Features.Overlay;
 
 internal sealed class OverlayWindow
 {
-    internal const double WidgetWidth = 308;
     internal static readonly Dictionary<string, string> Labels = new()
     {
         ["route"] = "Selected trade route",
@@ -19,7 +18,7 @@ internal sealed class OverlayWindow
     };
 
     private readonly Canvas canvas = new() { Background = Brushes.Transparent };
-    private readonly Dictionary<string, TextBlock> values = [];
+    private readonly Dictionary<string, OverlayWidget> values = [];
     private OverlaySettings layout;
     private Screens? screens;
     private Window? window;
@@ -40,43 +39,15 @@ internal sealed class OverlayWindow
         clickThrough = settings.ClickThrough;
         foreach (var id in Labels.Keys)
         {
-            var text = new TextBlock();
-            values[id] = text;
-            var widget = CreateWidget(id, text, key => (IBrush)Application.Current!.Resources[key]!);
-            widget.SizeChanged += (_, _) => { if (x11 != null) ArrangeWidgets(); };
-            canvas.Children.Add(widget);
+            var widget = new OverlayWidget(id, settings.Widgets[id], key => (IBrush)Application.Current!.Resources[key]!);
+            values[id] = widget;
+            widget.View.SizeChanged += (_, _) => { if (x11 != null) ArrangeWidgets(); };
+            canvas.Children.Add(widget.View);
         }
         canvas.SizeChanged += (_, _) => ArrangeWidgets();
 
         // Always allow recovery if another program owns the shortcut.
         canvas.DoubleTapped += (_, _) => { if (!clickThrough) ToggleInput(); };
-    }
-
-    internal static Border CreateWidget(string id, TextBlock text, Func<string, IBrush> brush)
-    {
-        text.TextWrapping = TextWrapping.Wrap;
-        text.Foreground = brush("OverlayText");
-        text.FontSize = 14;
-        return new Border
-        {
-            Tag = id,
-            Padding = new(16, 12),
-            Width = WidgetWidth,
-            CornerRadius = new(10),
-            Background = brush("OverlayBackground"),
-            BorderThickness = new(1),
-            BorderBrush = brush("OverlayBorder"),
-            Child = new StackPanel
-            {
-                Spacing = 6,
-                Children =
-                {
-                    new TextBlock { Text = Labels[id].ToUpperInvariant(), FontWeight = FontWeight.SemiBold,
-                        FontSize = 11, Foreground = brush("OverlayTitle"), LetterSpacing = 1 },
-                    text
-                }
-            }
-        };
     }
 
     public void Start(Window main, bool experimentalWayland)
@@ -138,6 +109,7 @@ internal sealed class OverlayWindow
     public void Apply(OverlaySettings settings)
     {
         layout = settings;
+        foreach (var (id, widget) in values) widget.ApplySizes(settings.Widgets[id]);
         visible = true;
         clickThrough = layout.ClickThrough;
         Display();
@@ -222,12 +194,17 @@ internal sealed class OverlayWindow
 
     // Off-screen widgets have no layout manager to propagate a changed text height
     // through the stack to the border. Remeasure both before sizing the native surface.
-    internal static PixelSize LayoutWidget(Control control, double scale)
+    internal static Size MeasureWidget(Control control)
     {
         if (control is Border { Child: { } content }) content.InvalidateMeasure();
         control.InvalidateMeasure();
         control.Measure(Size.Infinity);
-        var size = PixelSize.FromSize(control.DesiredSize, scale);
+        return control.DesiredSize;
+    }
+
+    internal static PixelSize LayoutWidget(Control control, double scale)
+    {
+        var size = PixelSize.FromSize(MeasureWidget(control), scale);
         control.Arrange(new Rect(size.ToSize(scale)));
         return size;
     }
@@ -266,7 +243,7 @@ internal sealed class OverlayWindow
             _ => "No profitable trades match this route and filters."
         };
         values["location"].Text = telemetry.Overlay;
-        values["cargo"].Text = $"{planner.Cargo:N0} SCU capacity\n{planner.Budget:N0} aUEC {(planner.LiveBudget ? "live balance" : "budget")}";
+        values["cargo"].Text = $"Capacity: {planner.Cargo:N0} SCU\n{(planner.LiveBudget ? "Balance" : "Budget")}: {planner.Budget:N0} aUEC";
         values["market"].Text = planner.Book.FetchedAt is { } fetched
             ? $"{source} synced  ·  {Routes.Age(fetched)}\nVerify community prices in game."
             : $"Waiting for {source} prices";

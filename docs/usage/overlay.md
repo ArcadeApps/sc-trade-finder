@@ -15,9 +15,15 @@ On Windows, X11 and XWayland, you can use the tray menu or these shortcuts.
 
 By default, clicks pass through the overlay to the game. Turn click-through off to interact with widgets on Windows. On X11, clicks always pass through while Settings is open. Once you close Settings, disabling click-through allows the overlay to capture clicks anywhere on the monitor. Double-click a widget to restore click-through.
 
-## Customize the layout
+## Customize widget text and colors
+
+In **Settings → Appearance → Overlay text size**, choose a widget and adjust **Title** and **Body** separately. Both start at 100% and range from 80% to 200% in half-percent steps. The sample shows how the text wraps.
+
+Click **Use these sizes for all widgets** to copy both values to every widget. **Reset overlay sizes** returns all widgets to 100% and leaves planner text sizes unchanged. Click **Save settings** to apply your changes.
 
 In **Settings → Appearance → Overlay colors**, choose title, text, background and border colors for all widgets. The sample updates as you edit. Click **Save settings** to apply the colors or **Reset overlay colors** to restore the defaults without changing the planner.
+
+## Customize the layout
 
 Open **Settings → Overlay** to choose a monitor, adjust opacity and change how the widgets handle clicks. If you disconnect that monitor, the overlay moves to the primary display.
 

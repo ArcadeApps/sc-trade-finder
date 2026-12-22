@@ -12,7 +12,7 @@ Choose **Quit SC Trade Finder** in the tray menu to exit. If your desktop has no
 
 ## Appearance and preferences
 
-Click **Compact** to shrink the planner. In **Settings → Appearance**, you can adjust text sizes and choose colors for text, controls, the window background, route highlights, profits and warnings. You can reset planner colors, overlay colors and text sizes independently.
+Click **Compact** to shrink the planner. In **Settings → Appearance**, you can adjust text sizes and choose colors for text, controls, the window background, route highlights, profits and warnings. Each [overlay widget](overlay.md#customize-widget-text-and-colors) has its own title and body sizes. The planner and overlay have separate reset buttons for colors and text sizes.
 
 Click **Save settings** to apply changes and keep editing on the same tab. **Close** discards edits made since the last save.
 

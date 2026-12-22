@@ -50,6 +50,19 @@ public class OverlayTests
     }
 
     [Fact]
+    public void WidgetSizesClampAndRoundForAnchoredAndFreeWidgets()
+    {
+        var settings = new OverlaySettings();
+        settings.Widgets["route"] = new(true, "TopLeft") { TitleScale = 0, TextScale = 250 };
+        settings.Widgets["location"] = new(true, Widget.Free) { TitleScale = 99.3, TextScale = 150.1 };
+        var widgets = settings.Normalize().Widgets;
+        Assert.Equal(80, widgets["route"].TitleScale);
+        Assert.Equal(200, widgets["route"].TextScale);
+        Assert.Equal(99.5, widgets["location"].TitleScale);
+        Assert.Equal(150, widgets["location"].TextScale);
+    }
+
+    [Fact]
     public void FreePositionScalesWithAvailableSpaceAndClampsAtEveryEdge()
     {
         var widget = new Widget(true, "TopRight").MoveTo(new(125, 300), new(800, 600), new(300, 200));

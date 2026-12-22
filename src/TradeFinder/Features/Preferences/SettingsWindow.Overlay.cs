@@ -10,7 +10,7 @@ namespace TradeFinder.Features.Preferences;
 public partial class SettingsWindow
 {
     private readonly string[] keys = OverlayWindow.Labels.Keys.ToArray();
-    private static readonly Dictionary<string, Size> TileSizes = OverlayWindow.Labels.Keys.ToDictionary(id => id, TileSize);
+    private readonly Dictionary<string, Size> tileSizes = [];
     private readonly OverlaySettings draft;
     private bool updating;
     private string Key => keys[Widgets.SelectedIndex];
@@ -144,7 +144,7 @@ public partial class SettingsWindow
             return;
         }
         if (Monitor.SelectedItem is not Display display) return;
-        var size = TileSizes[Key];
+        var size = tileSizes[Key];
         var position = widget.Position(display.Size, size);
         ShowAxis(OffsetX, LeftMargin, RightMargin, display.Size.Width - size.Width, position.X, widget.X, widget.Horizontal);
         ShowAxis(OffsetY, TopMargin, BottomMargin, display.Size.Height - size.Height, position.Y, widget.Y, widget.Vertical);
@@ -182,7 +182,7 @@ public partial class SettingsWindow
         {
             var tile = Preview.Children[Widgets.SelectedIndex];
             var point = new Point(Canvas.GetLeft(tile), Canvas.GetTop(tile));
-            draft.Widgets[Key] = widget.MoveTo(point, display.Size, TileSizes[Key]);
+            draft.Widgets[Key] = widget.MoveTo(point, display.Size, tileSizes[Key]);
             draft.PlaceLast(Key);
         }
         else draft.Widgets[Key] = (widget with { Anchor = anchor }).Normalize(anchor);
@@ -232,7 +232,7 @@ public partial class SettingsWindow
         if (!drag.Moving) draft.PlaceLast(Key);
         drag.Moving = true;
         var widget = draft.Widgets[Key];
-        var moved = widget.MoveTo(e.GetPosition(Preview) - drag.Grab, display.Size, TileSizes[Key]);
+        var moved = widget.MoveTo(e.GetPosition(Preview) - drag.Grab, display.Size, tileSizes[Key]);
         draft.Widgets[Key] = moved;
         if (widget.Anchor != Widget.Free) ShowPlacement();
         else
@@ -258,8 +258,8 @@ public partial class SettingsWindow
             {
                 // Commit the preview's snap. Shorter live text could otherwise make
                 // a different side of the obstacle closer to the raw drop point.
-                var placed = OverlayLayout.Arrange(draft, display.Size, TileSizes);
-                draft.Widgets[id] = widget.MoveTo(placed[id].Position, display.Size, TileSizes[id]);
+                var placed = OverlayLayout.Arrange(draft, display.Size, tileSizes);
+                draft.Widgets[id] = widget.MoveTo(placed[id].Position, display.Size, tileSizes[id]);
                 updating = true;
                 ShowCoordinates(draft.Widgets[id]);
                 updating = false;
@@ -267,10 +267,6 @@ public partial class SettingsWindow
         }
         e.Pointer.Capture(null);
     }
-
-    // Reserve room for typical expanded content. Live widgets use measured heights.
-    private static Size TileSize(string id) =>
-        new(OverlayWindow.WidgetWidth, id switch { "route" => 136, "location" => 116, _ => 96 });
 
     private void Draw()
     {
@@ -280,7 +276,7 @@ public partial class SettingsWindow
         Preview.Width = display.Size.Width;
         Preview.Height = display.Size.Height;
         var moving = drag is { Moving: true } ? drag.Id : null;
-        var placed = OverlayLayout.Arrange(draft, display.Size, TileSizes, moving);
+        var placed = OverlayLayout.Arrange(draft, display.Size, tileSizes, moving);
         var conflicts = ShowConflicts(placed, moving);
         foreach (var tile in Preview.Children.OfType<Border>())
         {
@@ -288,7 +284,7 @@ public partial class SettingsWindow
             var widget = draft.Widgets[id];
             tile.IsVisible = widget.Enabled || id == Key;
             tile.ZIndex = id == Key ? 1 : 0;
-            var size = TileSizes[id];
+            var size = tileSizes[id];
             tile.BorderBrush = conflicts.Contains(id) ? OverlapWarning.Foreground : null;
             tile.Width = size.Width;
             tile.Height = size.Height;

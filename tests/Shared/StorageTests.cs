@@ -53,6 +53,8 @@ public class StorageTests : IDisposable
         Assert.False(s.Overlay.Enabled);
         Assert.Equal("Center", s.Overlay.Widgets["route"].Anchor);
         Assert.Equal(24, s.Overlay.Widgets["route"].MarginX);
+        Assert.Equal(100, s.Overlay.Widgets["route"].TitleScale);
+        Assert.Equal(100, s.Overlay.Widgets["route"].TextScale);
         Assert.Single(s.Observations);
         Assert.Equal("Gold", market!.Prices[0].CommodityName);
         Assert.Equal(100.50m, market.Prices[0].PriceBuy);

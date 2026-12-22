@@ -12,6 +12,8 @@ namespace TradeFinder.Features.Preferences;
 public partial class SettingsWindow
 {
     private readonly Dictionary<string, NumericUpDown> scales = [];
+    private readonly Dictionary<string, OverlayWidget> samples = [];
+    private bool loadingSizes;
     private readonly Dictionary<string, ColorPicker> colorPickers = [];
     private readonly Dictionary<string, string> themeColors = [];
     internal HttpClient? ThemeClient { private get; set; }
@@ -74,14 +76,34 @@ public partial class SettingsWindow
             if (settings.Colors.TryGetValue(key, out var value)) themeColors[key] = value;
         colorPickers["PrimaryColor"].ColorChanged += (_, _) => themeColors.Remove("PrimaryForegroundColor");
         ThemePreset.TextChanging += (_, _) => ThemeStatus.IsVisible = false;
-        var sample = new TextBlock { Text = $"{settings.Cargo:N0} SCU available\n{settings.Budget:N0} aUEC budget" };
-        OverlaySample.Content = OverlayWindow.CreateWidget("cargo", sample, key =>
+        var brushes = new Dictionary<string, IBrush>();
+        foreach (var (key, _, _) in OverlayPalette)
         {
-            var picker = colorPickers[key + "Color"];
+            var picker = colorPickers[key];
             var brush = new SolidColorBrush(picker.Color);
             picker.ColorChanged += (_, e) => brush.Color = e.NewColor;
-            return brush;
-        });
+            brushes[key] = brush;
+        }
+        foreach (var id in keys)
+        {
+            var sample = new OverlayWidget(id, draft.Widgets[id], key => brushes[key + "Color"])
+            {
+                Text = id switch
+                {
+                    "route" => "Gold  ·  120 SCU\nShubin Mining Facility SMO-18 → Area18\n120,000 aUEC · Market",
+                    "location" => "Freelancer · Stanton\nHydrogen 85% · Quantum 72%\nArea18 · ETA 02:15",
+                    "cargo" => $"{settings.Cargo:N0} SCU available\n{settings.Budget:N0} aUEC budget",
+                    _ => "Market synced  ·  2 min ago\nVerify community prices in game."
+                }
+            };
+            samples[id] = sample;
+            tileSizes[id] = OverlayWindow.MeasureWidget(sample.View);
+        }
+        SizeWidget.ItemsSource = OverlayWindow.Labels.Values.ToArray();
+        SizeWidget.SelectionChanged += (_, _) => ShowOverlaySizes();
+        SizeWidget.SelectedIndex = 0;
+        OverlayTitleScale.ValueChanged += (_, _) => EditOverlaySizes();
+        OverlayTextScale.ValueChanged += (_, _) => EditOverlaySizes();
 
         foreach (var (group, title) in new Dictionary<string, string>
         {
@@ -108,6 +130,50 @@ public partial class SettingsWindow
                 new TextBlock { Text = title, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } }
             });
         }
+    }
+
+    private void ShowOverlaySizes()
+    {
+        if (SizeWidget.SelectedIndex < 0) return;
+        var id = keys[SizeWidget.SelectedIndex];
+        loadingSizes = true;
+        OverlayTitleScale.Value = (decimal)draft.Widgets[id].TitleScale;
+        OverlayTextScale.Value = (decimal)draft.Widgets[id].TextScale;
+        OverlaySample.Content = samples[id].View;
+        loadingSizes = false;
+    }
+
+    private void EditOverlaySizes()
+    {
+        if (loadingSizes || SizeWidget.SelectedIndex < 0) return;
+        SetOverlaySizes(keys[SizeWidget.SelectedIndex], (double)(OverlayTitleScale.Value ?? 100),
+            (double)(OverlayTextScale.Value ?? 100));
+        ShowPlacement();
+    }
+
+    private void SetOverlaySizes(string id, double title, double text)
+    {
+        var widget = draft.Widgets[id] with
+        {
+            TitleScale = Settings.NormalizeScale(title), TextScale = Settings.NormalizeScale(text)
+        };
+        draft.Widgets[id] = widget;
+        samples[id].ApplySizes(widget);
+        tileSizes[id] = OverlayWindow.MeasureWidget(samples[id].View);
+    }
+
+    private void CopyOverlaySizes(object? sender, RoutedEventArgs e)
+    {
+        var source = draft.Widgets[keys[SizeWidget.SelectedIndex]];
+        foreach (var id in keys) SetOverlaySizes(id, source.TitleScale, source.TextScale);
+        ShowPlacement();
+    }
+
+    private void ResetOverlaySizes(object? sender, RoutedEventArgs e)
+    {
+        foreach (var id in keys) SetOverlaySizes(id, 100, 100);
+        ShowOverlaySizes();
+        ShowPlacement();
     }
 
     private async void ImportTheme(object? sender, RoutedEventArgs e)

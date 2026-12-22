@@ -83,7 +83,8 @@ public sealed class Settings
     public List<Observation> Observations { get; set; } = [];
     public Dictionary<string, string> Colors { get; set; } = [];
     public Dictionary<string, double> FontScales { get; set; } = new();
-    public double Scale(string group) => Math.Round(Math.Clamp(FontScales.GetValueOrDefault(group, 100.5), 80, 200) * 2) / 2;
+    public double Scale(string group) => NormalizeScale(FontScales.GetValueOrDefault(group, 100.5));
+    internal static double NormalizeScale(double percent) => Math.Round(Math.Clamp(percent, 80, 200) * 2) / 2;
 
     public void Apply(IReadOnlyCollection<Observation> batch, string? source = null)
     {

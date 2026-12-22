@@ -457,6 +457,67 @@ public class SettingsWindowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void OverlaySizesPreviewPerWidgetAndPersistSeparatelyFromPlannerSizes()
+    {
+        var storage = new Storage(temp.FullName);
+        var settings = new Settings { FontScales = { ["body"] = 120 } };
+        var window = new MainWindow(storage, (settings, SampleMarket.Create(), null));
+        window.Show();
+        var dialog = OpenAppearance(window);
+        var selector = dialog.FindControl<ComboBox>("SizeWidget")!;
+        var title = dialog.FindControl<NumericUpDown>("OverlayTitleScale")!;
+        var body = dialog.FindControl<NumericUpDown>("OverlayTextScale")!;
+        var sample = dialog.FindControl<ContentControl>("OverlaySample")!;
+        var route = dialog.FindControl<Canvas>("Preview")!.Children.Single(c => c.Tag as string == "route");
+        var height = route.Height;
+        var lines = Assert.IsType<StackPanel>(Assert.IsType<Border>(sample.Content).Child).Children.Cast<TextBlock>().ToArray();
+        Assert.Equal(11, lines[0].FontSize);
+        Assert.Equal(14, lines[1].FontSize);
+        title.Value = 125.5m;
+        body.Value = 175;
+        Assert.Equal(13.805, lines[0].FontSize, 3);
+        Assert.Equal(24.5, lines[1].FontSize);
+        Assert.True(route.Height > height);
+        Assert.Equal(100, settings.Overlay.Widgets["route"].TextScale);
+
+        selector.SelectedIndex = 1;
+        Assert.Equal(100, title.Value);
+        Assert.Equal(100, body.Value);
+        body.Value = 90;
+        selector.SelectedIndex = 0;
+        Assert.Equal(125.5m, title.Value);
+        Assert.Equal(175, body.Value);
+        dialog.FindControl<ComboBox>("Anchor")!.SelectedItem = Widget.Free;
+        SaveAppearance(dialog);
+        var saved = storage.Load().Settings.Overlay.Widgets;
+        Assert.Equal(Widget.Free, saved["route"].Anchor);
+        Assert.Equal(125.5, saved["route"].TitleScale);
+        Assert.Equal(175, saved["route"].TextScale);
+        Assert.Equal(90, saved["location"].TextScale);
+        Assert.Equal(100, saved["cargo"].TextScale);
+
+        dialog.FindControl<Button>("CopyOverlaySizesButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        SaveAppearance(dialog);
+        Assert.All(settings.Overlay.Widgets.Values, w =>
+        {
+            Assert.Equal(125.5, w.TitleScale);
+            Assert.Equal(175, w.TextScale);
+        });
+        dialog.FindControl<Button>("ResetOverlaySizesButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(height, route.Height);
+        SaveAppearance(dialog);
+        Assert.All(settings.Overlay.Widgets.Values, w =>
+        {
+            Assert.Equal(100, w.TitleScale);
+            Assert.Equal(100, w.TextScale);
+        });
+        Assert.Equal(120, settings.Scale("body"));
+        dialog.Close();
+        window.Stop();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void OverlayColorsPreviewLocallyAndSaveAndResetSeparately()
     {
         var storage = new Storage(temp.FullName);
