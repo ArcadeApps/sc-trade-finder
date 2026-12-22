@@ -194,12 +194,13 @@ public class OverlayLayoutTests
     {
         var settings = new OverlaySettings();
         settings.Widgets["location"] = new(true, "TopLeft");
-        var text = new TextBlock { Text = "Waiting" };
-        var route = new Border { Tag = "route", Width = 308, Child = new StackPanel { Children = { text } } };
-        var location = new Border { Tag = "location", Width = 308, Height = 60 };
-        var before = OverlayWindow.LayoutWidgets([location, route], 1.5, Screen, settings);
-        text.Text = "Gold\nFrom mine to port\n1,200 aUEC";
-        var after = OverlayWindow.LayoutWidgets([location, route], 1.5, Screen, settings);
+        var content = new OverlayContent(settings);
+        var route = content.Widgets["route"];
+        var location = content.Widgets["location"];
+        route.Text = "Waiting";
+        var before = OffscreenLayout.Arrange([location, route], 1.5, Screen, settings);
+        route.Text = "Gold\nFrom mine to port\n1,200 aUEC";
+        var after = OffscreenLayout.Arrange([location, route], 1.5, Screen, settings);
         Assert.True(after[location].Position.Y > before[location].Position.Y);
         Assert.Equal(24 + route.Bounds.Height + 8, after[location].Position.Y);
     }

@@ -470,13 +470,13 @@ public class SettingsWindowTests : IDisposable
         var sample = dialog.FindControl<ContentControl>("OverlaySample")!;
         var route = dialog.FindControl<Canvas>("Preview")!.Children.Single(c => c.Tag as string == "route");
         var height = route.Height;
-        var lines = Assert.IsType<StackPanel>(Assert.IsType<Border>(sample.Content).Child).Children.Cast<TextBlock>().ToArray();
-        Assert.Equal(11, lines[0].FontSize);
-        Assert.Equal(14, lines[1].FontSize);
+        var widget = Assert.IsType<OverlayWidget>(sample.Content);
+        Assert.Equal(11, widget.Title.FontSize);
+        Assert.Equal(14, widget.Body.FontSize);
         title.Value = 125.5m;
         body.Value = 175;
-        Assert.Equal(13.805, lines[0].FontSize, 3);
-        Assert.Equal(24.5, lines[1].FontSize);
+        Assert.Equal(13.805, widget.Title.FontSize, 3);
+        Assert.Equal(24.5, widget.Body.FontSize);
         Assert.True(route.Height > height);
         Assert.Equal(100, settings.Overlay.Widgets["route"].TextScale);
 
@@ -528,8 +528,7 @@ public class SettingsWindowTests : IDisposable
         var pickers = Pickers(dialog);
         var sample = dialog.FindControl<ContentControl>("OverlaySample")!;
         Assert.Equal(0.9, sample.Opacity);
-        var widget = Assert.IsType<Border>(sample.Content);
-        var lines = Assert.IsType<StackPanel>(widget.Child).Children.Cast<TextBlock>().ToArray();
+        var widget = Assert.IsType<OverlayWidget>(sample.Content);
         var title = (ISolidColorBrush)Application.Current!.Resources["OverlayTitle"]!;
         Assert.Equal(Colors.Cyan, title.Color);
         Assert.Equal(Colors.Cyan, pickers["Widget titles"].Color);
@@ -540,8 +539,8 @@ public class SettingsWindowTests : IDisposable
         pickers["Widget border"].Color = Colors.Teal;
         dialog.FindControl<NumericUpDown>("Alpha")!.Value = 65;
         Assert.Equal(0.65, sample.Opacity);
-        Assert.Equal(Colors.Gold, ((ISolidColorBrush)lines[0].Foreground!).Color);
-        Assert.Equal(Colors.Coral, ((ISolidColorBrush)lines[1].Foreground!).Color);
+        Assert.Equal(Colors.Gold, ((ISolidColorBrush)widget.Title.Foreground!).Color);
+        Assert.Equal(Colors.Coral, ((ISolidColorBrush)widget.Body.Foreground!).Color);
         Assert.Equal(Colors.Navy, ((ISolidColorBrush)widget.Background!).Color);
         Assert.Equal(Colors.Teal, ((ISolidColorBrush)widget.BorderBrush!).Color);
         Assert.Equal(Colors.Cyan, title.Color);
@@ -559,7 +558,7 @@ public class SettingsWindowTests : IDisposable
         Assert.Equal(Colors.Cyan, pickers["Route highlights"].Color);
         Assert.Equal(Color.Parse("#BDA6FF"), pickers["Widget titles"].Color);
         Assert.Equal(Colors.White, pickers["Widget text"].Color);
-        Assert.Equal(Colors.White, ((ISolidColorBrush)lines[1].Foreground!).Color);
+        Assert.Equal(Colors.White, ((ISolidColorBrush)widget.Body.Foreground!).Color);
         Assert.Equal(Colors.Gold, title.Color);
         pickers["Widget titles"].Color = Colors.Orange;
         dialog.FindControl<Button>("ResetColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

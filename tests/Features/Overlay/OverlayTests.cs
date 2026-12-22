@@ -1,7 +1,7 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using TradeFinder.Features.Overlay;
+using TradeFinder.Features.RoutePlanning;
 using TradeFinder.Shared;
 using Xunit;
 
@@ -36,17 +36,72 @@ public class OverlayTests
     }
 
     [AvaloniaFact]
+    public void ApplyingSettingsReusesWidgetsAndRevealsTheirLatestContent()
+    {
+        var content = new OverlayContent(new OverlaySettings());
+        var cargo = content.Widgets["cargo"];
+        Assert.False(cargo.IsVisible);
+        var planner = new Planner(new Settings { Cargo = 40, Budget = 500, UseLiveBalance = true });
+        content.Update(planner, "Demo");
+        Assert.Equal("Capacity: 40 SCU\nBudget: 500 aUEC", cargo.Text);
+        planner.Detect(new(Name: "Area18", Balance: 700));
+        content.Update(planner, "Demo");
+
+        var settings = new OverlaySettings { Opacity = 65 };
+        settings.Widgets["route"] = new(false, "TopLeft");
+        settings.Widgets["cargo"] = new(true, "TopRight", TextScale: 150);
+        content.Apply(settings);
+
+        Assert.Same(cargo, content.Widgets["cargo"]);
+        Assert.Contains(cargo, content.Visible);
+        Assert.DoesNotContain(content.Widgets["route"], content.Visible);
+        Assert.All(content.Visible, widget => Assert.Equal(0.65, widget.Opacity));
+        Assert.Equal(21, cargo.Body.FontSize);
+        Assert.Equal("Capacity: 40 SCU\nBalance: 700 aUEC", cargo.Text);
+        Assert.Equal("Area18", content.Widgets["location"].Text);
+    }
+
+    [AvaloniaFact]
+    public void ContentReflectsTheSelectedRouteAndMarketSource()
+    {
+        var content = new OverlayContent(new OverlaySettings());
+        var planner = new Planner(new Settings { FilterMode = "advanced", Origin = 1 });
+        content.Update(planner, "Demo");
+        Assert.Equal("Select a trade terminal to find a route.", content.Widgets["route"].Text);
+        Assert.Equal("Waiting for Demo prices", content.Widgets["market"].Text);
+
+        planner.SetMarket(SampleMarket.Create());
+        content.Update(planner, "Demo");
+        Assert.Contains("Gold", content.Widgets["route"].Text);
+        Assert.Contains("TDD → Admin", content.Widgets["route"].Text);
+        Assert.StartsWith("Demo synced", content.Widgets["market"].Text);
+    }
+
+    [AvaloniaFact]
+    public void OffscreenWidgetUsesApplicationBrushesWithoutAWindow()
+    {
+        var widget = new OverlayWidget("route", "Selected trade route", new(true, "TopLeft"));
+        OffscreenLayout.Arrange(widget, 1);
+
+        var resources = Application.Current!.Resources;
+        Assert.Equal("SELECTED TRADE ROUTE", widget.Title.Text);
+        Assert.Same(resources["OverlayTitle"], widget.Title.Foreground);
+        Assert.Same(resources["OverlayText"], widget.Body.Foreground);
+        Assert.Same(resources["OverlayBackground"], widget.Background);
+        Assert.Same(resources["OverlayBorder"], widget.BorderBrush);
+    }
+
+    [AvaloniaFact]
     public void OffscreenWidgetResizesWhenRouteTextChanges()
     {
-        var route = new TextBlock { Text = "Waiting" };
-        var widget = new Border { Width = 308, Child = new StackPanel { Children = { route } } };
-        var initial = OverlayWindow.LayoutWidget(widget, 1.5);
+        var widget = new OverlayWidget("route", "Selected trade route", new(true, "TopLeft")) { Text = "Waiting" };
+        var initial = OffscreenLayout.Arrange(widget, 1.5);
         Assert.Equal(462, initial.Width);
-        route.Text = "Gold · 20 SCU\nDemo Mine → Demo Port\n1,200 aUEC";
-        var trade = OverlayWindow.LayoutWidget(widget, 1.5);
+        widget.Text = "Gold · 20 SCU\nDemo Mine → Demo Port\n1,200 aUEC";
+        var trade = OffscreenLayout.Arrange(widget, 1.5);
         Assert.True(trade.Height > initial.Height);
-        route.Text = "Waiting";
-        Assert.Equal(initial, OverlayWindow.LayoutWidget(widget, 1.5));
+        widget.Text = "Waiting";
+        Assert.Equal(initial, OffscreenLayout.Arrange(widget, 1.5));
     }
 
     [Fact]

@@ -82,11 +82,11 @@ public partial class SettingsWindow
             var picker = colorPickers[key];
             var brush = new SolidColorBrush(picker.Color);
             picker.ColorChanged += (_, e) => brush.Color = e.NewColor;
-            brushes[key] = brush;
+            brushes[key[..^"Color".Length]] = brush;
         }
-        foreach (var id in keys)
+        foreach (var (id, label) in OverlayContent.Labels)
         {
-            var sample = new OverlayWidget(id, draft.Widgets[id], key => brushes[key + "Color"])
+            var sample = new OverlayWidget(id, label, draft.Widgets[id], brushes)
             {
                 Text = id switch
                 {
@@ -97,9 +97,9 @@ public partial class SettingsWindow
                 }
             };
             samples[id] = sample;
-            tileSizes[id] = OverlayWindow.MeasureWidget(sample.View);
+            tileSizes[id] = OffscreenLayout.Measure(sample);
         }
-        SizeWidget.ItemsSource = OverlayWindow.Labels.Values.ToArray();
+        SizeWidget.ItemsSource = OverlayContent.Labels.Values.ToArray();
         SizeWidget.SelectionChanged += (_, _) => ShowOverlaySizes();
         SizeWidget.SelectedIndex = 0;
         OverlayTitleScale.ValueChanged += (_, _) => EditOverlaySizes();
@@ -139,7 +139,7 @@ public partial class SettingsWindow
         loadingSizes = true;
         OverlayTitleScale.Value = (decimal)draft.Widgets[id].TitleScale;
         OverlayTextScale.Value = (decimal)draft.Widgets[id].TextScale;
-        OverlaySample.Content = samples[id].View;
+        OverlaySample.Content = samples[id];
         loadingSizes = false;
     }
 
@@ -159,7 +159,7 @@ public partial class SettingsWindow
         };
         draft.Widgets[id] = widget;
         samples[id].ApplySizes(widget);
-        tileSizes[id] = OverlayWindow.MeasureWidget(samples[id].View);
+        tileSizes[id] = OffscreenLayout.Measure(samples[id]);
     }
 
     private void CopyOverlaySizes(object? sender, RoutedEventArgs e)

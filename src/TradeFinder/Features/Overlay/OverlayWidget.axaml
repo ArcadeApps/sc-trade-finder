@@ -1,0 +1,10 @@
+<Border xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="TradeFinder.Features.Overlay.OverlayWidget" x:ClassModifier="internal"
+        Width="308" Padding="16,12" CornerRadius="10" BorderThickness="1"
+        Background="{StaticResource OverlayBackground}" BorderBrush="{StaticResource OverlayBorder}">
+  <StackPanel Spacing="6">
+    <TextBlock x:Name="Title" FontWeight="SemiBold" LetterSpacing="1"
+               Foreground="{StaticResource OverlayTitle}" TextWrapping="Wrap" />
+    <TextBlock x:Name="Body" Foreground="{StaticResource OverlayText}" TextWrapping="Wrap" />
+  </StackPanel>
+</Border>

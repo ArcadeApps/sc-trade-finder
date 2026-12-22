@@ -17,7 +17,7 @@ internal sealed class WindowsOverlay : IDisposable
     private readonly nint handle;
     private readonly Action<string> notify;
     private readonly Dictionary<int, Action> shortcuts = [];
-    private readonly List<(nint Handle, Control Control)> layers = [];
+    private readonly List<(nint Handle, OverlayWidget Widget)> layers = [];
     private readonly SubclassProc mouse;
     private Screen? screen;
     private OverlaySettings? settings;
@@ -58,7 +58,7 @@ internal sealed class WindowsOverlay : IDisposable
         return 0;
     }
 
-    public void Show(Screen target, IEnumerable<Control> controls, OverlaySettings layout, bool clickThrough)
+    public void Show(Screen target, IEnumerable<OverlayWidget> widgets, OverlaySettings layout, bool clickThrough)
     {
         Hide();
         screen = target;
@@ -66,15 +66,11 @@ internal sealed class WindowsOverlay : IDisposable
         const uint layered = 0x80000, noActivate = 0x08000000, toolWindow = 0x80, topmost = 8, transparent = 0x20;
         const uint popup = 0x80000000, staticNotify = 0x100;
         uint styles = layered | noActivate | toolWindow | topmost | (clickThrough ? transparent : 0);
-        foreach (var control in controls)
+        foreach (var widget in widgets)
         {
-            var widget = layout.Widgets[(string)control.Tag!];
-            if (!widget.Enabled) continue;
-            control.IsVisible = true;
-            control.Opacity = layout.Opacity / 100;
             var hwnd = CreateWindowEx(styles, "STATIC", "", popup | staticNotify,
                 target.Bounds.X, target.Bounds.Y, 0, 0, 0, 0, 0, 0);
-            if (hwnd != 0) layers.Add((hwnd, control));
+            if (hwnd != 0) layers.Add((hwnd, widget));
             if (hwnd == 0 || (!clickThrough && !SetWindowSubclass(hwnd, mouse, 1, 0)))
             {
                 Fail(new Win32Exception());
@@ -93,14 +89,14 @@ internal sealed class WindowsOverlay : IDisposable
         {
             var scale = screen.Scaling;
             var bounds = screen.Bounds;
-            var placed = OverlayWindow.LayoutWidgets(layers.Select(l => l.Control), scale, bounds.Size.ToSize(scale), settings);
-            foreach (var (hwnd, control) in layers)
+            var placed = OffscreenLayout.Arrange(layers.Select(l => l.Widget), scale, bounds.Size.ToSize(scale), settings);
+            foreach (var (hwnd, widget) in layers)
             {
-                var (size, point) = placed[control];
+                var (size, point) = placed[widget];
                 var position = new PixelPoint(bounds.X + (int)Math.Round(point.X * scale),
                     bounds.Y + (int)Math.Round(point.Y * scale));
                 using var bitmap = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
-                bitmap.Render(control);
+                bitmap.Render(widget);
                 Draw(hwnd, position, bitmap);
             }
         }

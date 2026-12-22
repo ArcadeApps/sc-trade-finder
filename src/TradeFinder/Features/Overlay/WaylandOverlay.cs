@@ -1,7 +1,6 @@
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -25,7 +24,7 @@ internal sealed class WaylandOverlay(Action<string> notify, Screen screen, Overl
 
     private readonly Size screenSize = screen.Bounds.Size.ToSize(screen.Scaling);
 
-    public void Show(IEnumerable<Control> widgets)
+    public void Show(IEnumerable<OverlayWidget> widgets)
     {
         try
         {
@@ -40,15 +39,9 @@ internal sealed class WaylandOverlay(Action<string> notify, Screen screen, Overl
             var output = outputs.GetValueOrDefault(OverlayWindow.ScreenId(screen));
 
             var scale = (int)Math.Ceiling(screen.Scaling);
-            var visible = widgets.Where(c => layout.Widgets[(string)c.Tag!].Enabled).ToArray();
-            foreach (var control in visible)
-            {
-                control.IsVisible = true;
-                control.Opacity = layout.Opacity / 100;
-            }
-            var placed = OverlayWindow.LayoutWidgets(visible, 1, screenSize, layout);
-            foreach (var control in visible)
-                layers.Add(new Layer(compositor, shell, shm, output, control, placed[control], scale));
+            var placed = OffscreenLayout.Arrange(widgets, 1, screenSize, layout);
+            foreach (var (widget, placement) in placed)
+                layers.Add(new Layer(compositor, shell, shm, output, widget, placement, scale));
             display.Flush();
             timer.Tick += Dispatch;
             timer.Start();
@@ -106,8 +99,8 @@ internal sealed class WaylandOverlay(Action<string> notify, Screen screen, Overl
     {
         try
         {
-            var placed = OverlayWindow.LayoutWidgets(layers.Select(l => l.Control), 1, screenSize, layout);
-            foreach (var layer in layers) layer.Draw(placed[layer.Control]);
+            var placed = OffscreenLayout.Arrange(layers.Select(l => l.Widget), 1, screenSize, layout);
+            foreach (var layer in layers) layer.Draw(placed[layer.Widget]);
             display?.Flush();
         }
         catch (Exception ex) { Fail(ex); }
@@ -133,17 +126,17 @@ internal sealed class WaylandOverlay(Action<string> notify, Screen screen, Overl
         private readonly WlShm shm;
         private readonly WlSurface surface;
         private readonly ZwlrLayerSurfaceV1 layer;
-        public Control Control { get; }
+        public OverlayWidget Widget { get; }
         private (PixelSize Size, Point Position) placement;
         private readonly int scale;
         private bool configured;
         public bool NeedsDraw { get; private set; }
 
         public Layer(WlCompositor compositor, ZwlrLayerShellV1 shell, WlShm shm, WlOutput? output,
-            Control control, (PixelSize Size, Point Position) placement, int scale)
+            OverlayWidget widget, (PixelSize Size, Point Position) placement, int scale)
         {
             this.shm = shm;
-            Control = control;
+            Widget = widget;
             this.placement = placement;
             this.scale = scale;
             surface = compositor.CreateSurface();
@@ -187,7 +180,7 @@ internal sealed class WaylandOverlay(Action<string> notify, Screen screen, Overl
             NeedsDraw = false;
             var size = Layout();
             using var bitmap = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
-            bitmap.Render(Control);
+            bitmap.Render(Widget);
             int stride = checked(size.Width * 4), length = checked(stride * size.Height);
             // Each commit gets fresh shared storage. The compositor keeps its own
             // reference to the file descriptor until it finishes using the pixels.

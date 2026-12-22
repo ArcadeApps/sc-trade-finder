@@ -9,7 +9,7 @@ namespace TradeFinder.Features.Preferences;
 
 public partial class SettingsWindow
 {
-    private readonly string[] keys = OverlayWindow.Labels.Keys.ToArray();
+    private readonly string[] keys = OverlayContent.Labels.Keys.ToArray();
     private readonly Dictionary<string, Size> tileSizes = [];
     private readonly OverlaySettings draft;
     private bool updating;
@@ -39,7 +39,7 @@ public partial class SettingsWindow
             StackOptions.IsEnabled = draft.AvoidOverlap;
             Draw();
         };
-        Widgets.ItemsSource = OverlayWindow.Labels.Values.ToArray();
+        Widgets.ItemsSource = OverlayContent.Labels.Values.ToArray();
         Widgets.SelectedIndex = 0;
         Anchor.ItemsSource = Widget.Anchors.Append(Widget.Free).ToArray();
         StackOrder.ItemsSource = new[] { "Top to bottom", "Bottom to top", "Left to right", "Right to left" };
