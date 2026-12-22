@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
@@ -51,12 +52,15 @@ public class RoutePanelTests : IDisposable
             panel.Render();
         };
         var picker = panel.FindControl<ComboBox>("ShipModule")!;
+        var moduleLabel = panel.FindControl<TextBlock>("ModuleLabel")!;
         var cargo = panel.FindControl<NumericUpDown>("Cargo")!;
         var reset = panel.FindControl<Button>("ResetCargo")!;
         var galaxy = new TelemetrySnapshot("Area18", VehicleClass: "RSI_Galaxy", VehicleName: "RSI Galaxy");
         planner.Detect(galaxy);
         panel.Render();
         Assert.True(picker.IsVisible);
+        Assert.True(moduleLabel.IsVisible);
+        Assert.Equal("INSTALLED MODULE", moduleLabel.Text);
         Assert.Null(picker.SelectedItem);
         Assert.Equal(64, cargo.Value);
         picker.SelectedItem = picker.Items.OfType<CargoModule>().Single(m => m.Name == "Cargo");
@@ -75,6 +79,7 @@ public class RoutePanelTests : IDisposable
         planner.Detect(new("Area18", VehicleClass: "DRAK_Cutlass_Black"));
         panel.Render();
         Assert.False(picker.IsVisible);
+        Assert.False(moduleLabel.IsVisible);
         Assert.Equal(46, cargo.Value);
         Assert.Equal(46, planner.Active?.Quantity);
 
@@ -83,6 +88,50 @@ public class RoutePanelTests : IDisposable
         reopened.Detect(galaxy);
         Assert.Equal("Cargo", reopened.Module?.Name);
         Assert.Equal(792, reopened.Cargo);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(588)]
+    [InlineData(1068)]
+    public void AdvancedFiltersAlignAcrossRowsWithAndWithoutCargoReset(int width)
+    {
+        var planner = new Planner(new Settings { FilterMode = "advanced", BetweenTerminals = true });
+        planner.Detect(new("Area18", VehicleClass: "RSI_Galaxy", VehicleName: "RSI Galaxy"));
+        var panel = new RoutePanel(planner);
+        panel.LayoutSummary(width);
+        panel.Render();
+        var window = new Window { Content = panel, Width = width, Height = 800 };
+        window.Show();
+
+        Rect Bounds(string name)
+        {
+            var field = panel.FindControl<Control>(name)!;
+            return new Rect(field.TranslatePoint(default, panel)!.Value, field.Bounds.Size);
+        }
+
+        void AssertAligned(string first, string second)
+        {
+            var a = Bounds(first);
+            var b = Bounds(second);
+            Assert.Equal(a.Left, b.Left);
+            Assert.Equal(a.Right, b.Right, tolerance: 1);
+        }
+
+        AssertAligned("Systems", "Cargo");
+        AssertAligned("Orbits", "Budget");
+        AssertAligned("Terminals", "Roi");
+        Assert.Equal(Bounds("Cargo").Top, Bounds("Budget").Top);
+        Assert.Equal(Bounds("Cargo").Top, Bounds("Roi").Top);
+        AssertAligned("Terminals", "DestinationTerminals");
+        AssertAligned("Terminals", "ShipModule");
+        AssertAligned("ShipModule", "ModuleLabel");
+        Assert.True(Bounds("ModuleLabel").Bottom < Bounds("ShipModule").Top);
+        planner.SetCargo(30);
+        panel.Render();
+        window.UpdateLayout();
+        Assert.True(panel.FindControl<Button>("ResetCargo")!.IsVisible);
+        AssertAligned("Terminals", "ShipModule");
+        window.Close();
     }
 
     [AvaloniaFact]

@@ -114,7 +114,7 @@ public partial class RoutePanel : UserControl
             ShipRow.IsVisible = planner.Ship != null;
             ShipLabel.Text = planner.Telemetry.VehicleClass == null ? "LAST SHIP" : "DETECTED SHIP";
             ShipName.Text = planner.ShipName;
-            ShipModule.IsVisible = planner.Ship is { Modules.Length: > 0 };
+            ModuleLabel.IsVisible = ShipModule.IsVisible = planner.Ship is { Modules.Length: > 0 };
             ShipModule.ItemsSource = planner.Ship?.Modules;
             ShipModule.SelectedItem = planner.Module;
             ResetCargo.IsVisible = planner.Cargo != planner.Capacity;

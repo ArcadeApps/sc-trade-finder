@@ -47,29 +47,31 @@
             <ComboBox x:Name="DestinationTerminals" PlaceholderText="Select terminal" />
           </StackPanel>
         </Grid>
-        <Grid x:Name="ShipRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" IsVisible="False">
-          <StackPanel Spacing="4" VerticalAlignment="Center">
-            <TextBlock x:Name="ShipLabel" Classes="label" />
-            <TextBlock x:Name="ShipName" FontWeight="Medium" TextWrapping="Wrap" />
-          </StackPanel>
-          <ComboBox x:Name="ShipModule" Grid.Column="1" MinWidth="230" VerticalAlignment="Center"
+        <Grid x:Name="ShipRow" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12"
+              RowDefinitions="Auto,Auto" RowSpacing="7" IsVisible="False">
+          <TextBlock x:Name="ShipLabel" Grid.ColumnSpan="2" Classes="label" />
+          <DockPanel Grid.Row="1" Grid.ColumnSpan="2">
+            <Button x:Name="ResetCargo" DockPanel.Dock="Right" Classes="Outline small" Margin="12,0,0,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="ShipName" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock x:Name="ModuleLabel" Grid.Column="2" Classes="label" Text="INSTALLED MODULE" TextWrapping="Wrap" />
+          <ComboBox x:Name="ShipModule" Grid.Row="1" Grid.Column="2"
                     AutomationProperties.Name="Installed module" PlaceholderText="Select installed module" />
-          <Button x:Name="ResetCargo" Grid.Column="2" Classes="Outline small" VerticalAlignment="Center" />
         </Grid>
-        <Grid x:Name="Values" ColumnDefinitions="*,1.2*,1.2*" ColumnSpacing="14">
+        <Grid x:Name="Values" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12">
           <StackPanel x:Name="Detected" Spacing="8" VerticalAlignment="Center">
             <TextBlock Classes="label" Text="AUTOMATIC LOCATION" />
             <TextBlock x:Name="DetectedName" TextWrapping="Wrap" FontWeight="Medium" />
           </StackPanel>
-          <StackPanel x:Name="CargoField" Grid.Column="1" Spacing="7">
+          <StackPanel x:Name="CargoField" Grid.Column="1" Spacing="7" VerticalAlignment="Bottom">
             <TextBlock Classes="label" Text="CARGO  ·  SCU" TextWrapping="Wrap" />
             <NumericUpDown x:Name="Cargo" Minimum="0" Maximum="100000" FormatString="N0" />
           </StackPanel>
-          <StackPanel x:Name="BudgetField" Grid.Column="2" Spacing="7">
+          <StackPanel x:Name="BudgetField" Grid.Column="2" Spacing="7" VerticalAlignment="Bottom">
             <TextBlock x:Name="BudgetLabel" Classes="label" Text="BUDGET  ·  aUEC" TextWrapping="Wrap" />
             <NumericUpDown x:Name="Budget" Minimum="0" Maximum="9223372036854775807" Increment="1000" FormatString="N0" />
           </StackPanel>
-          <StackPanel Grid.Column="2" x:Name="RoiField" Spacing="7">
+          <StackPanel Grid.Column="2" x:Name="RoiField" Spacing="7" VerticalAlignment="Bottom">
             <TextBlock Classes="label" Text="MIN. ROI  ·  %" TextWrapping="Wrap" />
             <NumericUpDown x:Name="Roi" Minimum="0" Maximum="1000000" Increment="0.1" FormatString="0.##" />
           </StackPanel>
