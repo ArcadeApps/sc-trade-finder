@@ -59,6 +59,21 @@ dotnet publish src/TradeFinder -c Release -r linux-x64 --self-contained -o bin/m
 
 Distribute the whole `bin/managed` directory. It includes the .NET runtime. The target machine still needs the [Linux desktop libraries](../README.md#linux-x64) and, for screenshot recognition, Tesseract.
 
+## GitHub builds and releases
+
+The [GitHub Actions workflow](../.github/workflows/ci.yml) runs for pull requests, pushes to `main` and version tags. You can also run it manually from [Actions](https://github.com/ArcadeApps/sc-trade-finder/actions/workflows/ci.yml) to test another branch without publishing a release.
+
+The Ubuntu runner builds the solution in Release mode and runs the headless tests with `-culture en-US` so numeric UI assertions use consistent separators. Each successful run keeps the self-contained Windows x64 executable, Linux x64 archive and SHA-256 checksums in the `packages` artifact for seven days. The `test-results` artifact contains the JUnit report.
+
+When a new tag such as `v1.2.3` reaches the GitHub mirror, the workflow also builds the Arch Linux package from the Linux archive. Only pushes of tags matching `vMAJOR.MINOR.PATCH` trigger publication. The release job verifies the three checksums and publishes all six files to [GitHub Releases](https://github.com/ArcadeApps/sc-trade-finder/releases) using the built-in `GITHUB_TOKEN`. Only this job needs `contents: write`.
+
+For a GitHub prerelease, use an annotated tag with `Prerelease` on the first line and the release notes in the body. Push that tag separately with `-o ci.skip` to skip GitLab's regular release job while still mirroring the tag.
+
+```sh
+git tag -a v0.0.1 -m "Prerelease" -m "First preview of SC Trade Finder."
+git push -o ci.skip origin refs/tags/v0.0.1
+```
+
 ## GitLab builds and releases
 
 Branch and merge request pipelines build the solution in Release mode, run the headless tests and package the self-contained Linux x64 app. If a branch has an open merge request, GitLab runs only the merge request pipeline.

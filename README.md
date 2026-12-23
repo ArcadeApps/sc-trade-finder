@@ -7,7 +7,8 @@
 <p align="center">A Star Citizen cargo route planner and in-game overlay for Windows and Linux.</p>
 
 <p align="center">
-  <a href="https://git.nstrassburger.de/arcade-apps/sc-trade-finder/-/releases"><strong>Releases</strong></a> ·
+  <a href="https://github.com/ArcadeApps/sc-trade-finder/releases"><strong>GitHub Releases</strong></a> ·
+  <a href="https://git.nstrassburger.de/arcade-apps/sc-trade-finder/-/releases">GitLab Releases</a> ·
   <a href="#install">Install</a> ·
   <a href="docs/usage/README.md">Usage</a> ·
   <a href="docs/plugins.md">Plugins</a> ·
@@ -25,13 +26,13 @@
 
 ### Windows x64
 
-Double-click `TradeFinder.exe` to open the planner. The executable includes .NET. To build it yourself, see [Publish for Windows](docs/development.md#publish-for-windows-x64).
+Download `TradeFinder.exe` from [GitHub Releases](https://github.com/ArcadeApps/sc-trade-finder/releases) and double-click it to open the planner. The executable includes .NET. To build it yourself, see [Publish for Windows](docs/development.md#publish-for-windows-x64).
 
 ### Linux x64
 
 The default Linux backend needs X11 or XWayland, the standard Avalonia desktop libraries, libX11, libX11-xcb, libxcb and libXext. On Wayland-only desktops, [enable native Wayland](docs/usage/overlay.md#experimental-native-wayland) before the first launch.
 
-Download the archive and its `.sha256` file from the same [GitLab release](https://git.nstrassburger.de/arcade-apps/sc-trade-finder/-/releases). Run these commands in the download directory, outside Proton.
+Download the archive and its `.sha256` file from the same release on GitHub or GitLab. Run these commands in the download directory, outside Proton.
 
 ```sh
 sha256sum -c sc-trade-finder-linux-x64.tar.gz.sha256 &&
@@ -41,7 +42,7 @@ tar -xzf sc-trade-finder-linux-x64.tar.gz &&
 
 ### Arch Linux x86_64
 
-Download the Arch package and its `.sha256` file from the same [GitLab release](https://git.nstrassburger.de/arcade-apps/sc-trade-finder/-/releases). Replace `1.2.3` with the release version.
+Download the Arch package and its `.sha256` file from the same release on GitHub or GitLab. Replace `1.2.3` with the release version.
 
 ```sh
 package=sc-trade-finder-1.2.3-1-x86_64.pkg.tar.zst

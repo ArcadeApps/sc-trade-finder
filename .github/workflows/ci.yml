@@ -1,0 +1,111 @@
+name: CI and releases
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build solution
+        run: dotnet build TradeFinder.slnx -c Release
+
+      - name: Run headless tests
+        run: dotnet run --project tests -c Release --no-build -- -culture en-US -jUnit TestResults/results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: TestResults/results.xml
+          retention-days: 7
+
+      - name: Package Linux and Windows x64
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            export Version="${GITHUB_REF_NAME#v}"
+          fi
+          dotnet publish src/TradeFinder -c Release -r linux-x64 --self-contained -o bin/sc-trade-finder
+          test -x bin/sc-trade-finder/TradeFinder
+          dotnet publish src/TradeFinder -c Release -p:PublishProfile=Windows -o bin/windows
+          mkdir dist
+          tar -czf dist/sc-trade-finder-linux-x64.tar.gz -C bin sc-trade-finder
+          cp bin/windows/TradeFinder.exe dist/
+          cd dist
+          for file in TradeFinder.exe sc-trade-finder-linux-x64.tar.gz; do
+            sha256sum "$file" > "$file.sha256"
+          done
+
+      - name: Build Arch Linux package
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          # Supply the same metadata the existing PKGBUILD receives on GitLab.
+          docker run --rm -v "$PWD/packaging/archlinux:/packaging:ro" \
+            -v "$PWD/assets/icon.svg:/icon.svg:ro" -v "$PWD/dist:/dist" \
+            -e CI_COMMIT_TAG="$GITHUB_REF_NAME" -e CI_PROJECT_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            archlinux:base-devel bash -euc '
+              cd "$(mktemp -d)"
+              cp /packaging/* /icon.svg /dist/sc-trade-finder-linux-x64.tar.gz* .
+              chown nobody .
+              runuser -u nobody -- env HOME="$PWD" makepkg --nodeps
+              package="sc-trade-finder-${CI_COMMIT_TAG#v}-1-x86_64.pkg.tar.zst"
+              pacman -Qp "$package"
+              sha256sum "$package" > "$package.sha256"
+              cp "$package" "$package.sha256" /dist/
+            '
+
+      - name: Upload packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+
+      - name: Verify checksums and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          package="sc-trade-finder-${GITHUB_REF_NAME#v}-1-x86_64.pkg.tar.zst"
+          sha256sum -c TradeFinder.exe.sha256 sc-trade-finder-linux-x64.tar.gz.sha256 "$package.sha256"
+          options=(--generate-notes)
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object | select(.type == "tag") | .sha')
+          if [[ -n "$tag" ]]; then
+            message=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag" --jq .message)
+            if [[ "${message%%$'\n'*}" == "Prerelease" ]]; then
+              options=(--prerelease --notes "$message")
+            fi
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "SC Trade Finder $GITHUB_REF_NAME" "${options[@]}" \
+            TradeFinder.exe{,.sha256} sc-trade-finder-linux-x64.tar.gz{,.sha256} "$package"{,.sha256}
