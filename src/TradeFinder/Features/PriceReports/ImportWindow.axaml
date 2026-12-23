@@ -9,7 +9,7 @@
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="heading" Text="Review terminal prices" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="Primary" Content="Choose screenshot…" x:Name="Choose" IsEnabled="{Binding !Reading}"
-            Click="Browse" />
+            Click="Browse" shad:ButtonAssist.Icon="{LucideIconContent Image, 16}" />
         </Grid>
         <TextBlock Classes="detail" Text="Scan a screenshot locally or add a price manually. Changing the panel or tab rebuilds rows from the scan." />
         <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="12">
@@ -45,7 +45,8 @@
         <TextBlock x:Name="Status" Text="{Binding Status}" Classes="detail" Foreground="{StaticResource Warning}" />
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="heading" Text="Prices per SCU" VerticalAlignment="Center" />
-          <Button Classes="Outline" x:Name="Add" Content="+ Add price" Grid.Column="1" Command="{Binding Add}" IsEnabled="{Binding !Reading}" />
+          <Button Classes="Outline" x:Name="Add" Content="Add price" Grid.Column="1"
+                  Command="{Binding Add}" IsEnabled="{Binding !Reading}" shad:ButtonAssist.Icon="{LucideIconContent Plus, 16}" />
         </Grid>
         <ItemsControl x:Name="Rows" ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
@@ -63,7 +64,8 @@
                     </ComboBox>
                     <NumericUpDown Grid.Column="3" Value="{Binding Amount, Mode=TwoWay}" Minimum="0"
                                    Maximum="1000000000000" FormatString="#,0.##" PlaceholderText="aUEC / SCU" />
-                    <Button Grid.Column="4" Classes="Ghost small" Content="Remove" Command="{Binding Remove}" />
+                    <Button Grid.Column="4" Classes="Ghost small" Content="Remove" Command="{Binding Remove}"
+                            shad:ButtonAssist.Icon="{LucideIconContent Trash, 16}" />
                   </Grid>
                 </StackPanel>
               </shad:Card>
@@ -79,7 +81,7 @@
         <TextBlock x:Name="Error" Text="{Binding Error}" Classes="detail" Foreground="{StaticResource Warning}" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="Outline" Content="Cancel" Click="Cancel" />
         <Button Grid.Column="2" x:Name="Apply" Classes="Primary" Content="Apply selected prices" Command="{Binding Apply}"
-          IsEnabled="{Binding Reviewed}" />
+          IsEnabled="{Binding Reviewed}" shad:ButtonAssist.Icon="{LucideIconContent Check, 16}" />
       </Grid>
     </StackPanel>
   </Grid>

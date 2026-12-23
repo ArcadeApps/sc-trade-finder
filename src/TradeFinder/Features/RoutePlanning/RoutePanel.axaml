@@ -68,6 +68,7 @@
           <TextBlock x:Name="ShipLabel" Text="{Binding ShipLabel}" Grid.ColumnSpan="2" Classes="label" />
           <DockPanel Grid.Row="1" Grid.ColumnSpan="2">
             <Button x:Name="ResetCargo" Command="{Binding ResetCargo}" Content="{Binding ResetLabel}"
+              shad:ButtonAssist.Icon="{LucideIconContent RotateCcw, 16}"
               IsVisible="{Binding CanResetCargo}" DockPanel.Dock="Right" Classes="Outline small" Margin="12,0,0,0"
               VerticalAlignment="Center" />
             <TextBlock x:Name="ShipName" Text="{Binding ShipName}" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -107,9 +108,9 @@
           HorizontalAlignment="Center" MaxWidth="490" />
         <WrapPanel HorizontalAlignment="Center" ItemSpacing="8">
           <Button x:Name="Setup" IsVisible="{Binding Empty.Setup, FallbackValue=False}" Command="{Binding Setup}"
-            Classes="Primary" Content="Set up telemetry" />
+            Classes="Primary" Content="Set up telemetry" shad:ButtonAssist.Icon="{LucideIconContent Radio, 16}" />
           <Button x:Name="Manual" IsVisible="{Binding Empty.Manual, FallbackValue=False}" Command="{Binding SelectManually}"
-            Classes="Outline" Content="Select manually" />
+            Classes="Outline" Content="Select manually" shad:ButtonAssist.Icon="{LucideIconContent MapPin, 16}" />
         </WrapPanel>
       </StackPanel>
     </shad:Card>
@@ -127,8 +128,8 @@
                 <TextBlock x:Name="BuyAt" Text="{Binding Trade.Route.Origin.Name}" TextWrapping="Wrap" FontWeight="SemiBold" />
                 <TextBlock x:Name="BuyPrice" Text="{Binding Trade.BuyPrice}" Classes="detail" />
               </StackPanel>
-              <Path Grid.Column="1" VerticalAlignment="Center" Data="M0,6 H18 M12,0 L18,6 L12,12"
-                    Stroke="{StaticResource Accent}" StrokeThickness="1.6" />
+              <LucideIcon Grid.Column="1" Kind="ArrowRight" Size="22" VerticalAlignment="Center"
+                          Foreground="{StaticResource Accent}" />
               <StackPanel Grid.Column="2" Spacing="5">
                 <TextBlock Classes="label" Text="SELL AT" />
                 <TextBlock x:Name="SellAt" Text="{Binding Trade.Route.Destination.Name}" TextWrapping="Wrap" FontWeight="SemiBold" />
@@ -160,7 +161,10 @@
           <TextBlock Classes="label" Text="COMMODITY / ROUTE" TextWrapping="Wrap" />
           <TextBlock Grid.Column="1" Classes="label" Text="BUY / SELL" TextWrapping="Wrap" />
           <TextBlock Grid.Column="2" Classes="label" Text="CARGO" TextWrapping="Wrap" />
-          <TextBlock Grid.Column="3" Classes="label" HorizontalAlignment="Right" Text="PROFIT ↓" TextWrapping="Wrap" />
+          <Grid Grid.Column="3" ColumnDefinitions="*,Auto" HorizontalAlignment="Right" ColumnSpacing="4">
+            <TextBlock Classes="label" Text="PROFIT" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <LucideIcon Grid.Column="1" Kind="ArrowDown" Size="14" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+          </Grid>
         </Grid>
         <ListBox x:Name="RouteList" ItemsSource="{Binding Results}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
           AutoScrollToSelectedItem="False" Background="Transparent" BorderThickness="0" Padding="0">

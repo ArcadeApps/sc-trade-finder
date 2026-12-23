@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Lucide.Avalonia;
 using TradeFinder.Features.MarketSync;
 
 namespace TradeFinder.Features.Preferences;
@@ -53,6 +54,7 @@ internal sealed class PluginDialog : ShadUI.Window
         }
         var cancel = new Button { Content = "Cancel", Classes = { "Outline" } };
         var save = new Button { Content = "Done", Classes = { "Primary" } };
+        ShadUI.ButtonAssist.SetIcon(save, new LucideIcon { Kind = LucideIconKind.Check, Size = 16 });
         cancel.Click += (_, _) => Close(false);
         save.Click += (_, _) => Close(true);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,

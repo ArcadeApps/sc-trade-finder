@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Lucide.Avalonia;
 using TradeFinder.Features.MarketSync;
 using TradeFinder.Features.Preferences;
 using TradeFinder.Features.RoutePlanning;
@@ -227,6 +228,21 @@ public class MarketSourceTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void UexShowsASeparateVectorIconForItsWebsite()
+    {
+        var window = TestApp.CreateWindow(new Storage(temp.FullName));
+        window.Show();
+        var link = window.FindControl<Button>("SourceLink")!;
+        Assert.Equal("UEX", link.GetLogicalDescendants().OfType<TextBlock>().Single().Text);
+        var icon = Assert.Single(link.GetLogicalDescendants().OfType<LucideIcon>());
+        Assert.True(icon.IsVisible);
+        Assert.Equal(LucideIconKind.ArrowUpRight, icon.Kind);
+        Assert.True(icon.Bounds.Width > 0);
+        window.Stop();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task ConcurrentProvidersRankTogetherAndKeepFailedSourcesCache()
     {
         var storage = new Storage(temp.FullName);
@@ -239,6 +255,9 @@ public class MarketSourceTests : IDisposable
         var window = TestApp.CreateWindow(storage);
         window.Show();
         await window.ViewModel.RefreshMarket();
+        var link = window.FindControl<Button>("SourceLink")!;
+        Assert.True(link.IsEnabled);
+        Assert.False(Assert.Single(link.GetLogicalDescendants().OfType<LucideIcon>()).IsVisible);
         var routes = window.Plan.FindControl<ListBox>("RouteList")!.Items.Cast<Route>().ToArray();
         Assert.Equal(["sample", "plugin-demo"], routes.Select(r => r.ProviderId));
         Assert.Equal([1200m, 1000m], routes.Select(r => r.Profit));
@@ -283,7 +302,9 @@ public class MarketSourceTests : IDisposable
         var window = TestApp.CreateWindow(storage);
         window.Show();
         await window.ViewModel.RefreshMarket();
-        Assert.Equal("demo", window.FindControl<Button>("SourceLink")!.Content);
+        var link = window.FindControl<Button>("SourceLink")!;
+        Assert.Equal("demo", link.GetLogicalDescendants().OfType<TextBlock>().Single().Text);
+        Assert.False(Assert.Single(link.GetLogicalDescendants().OfType<LucideIcon>()).IsVisible);
         Assert.Equal("+1,000", window.Plan.FindControl<TextBlock>("Profit")!.Text);
         var market = storage.Load().Market!;
         Assert.True(market.FetchedAt > 0);

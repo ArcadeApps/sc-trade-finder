@@ -38,6 +38,8 @@ Start in [Features](../src/TradeFinder/Features). Each folder holds the UI, logi
 
 The [shell view model](../src/TradeFinder/Shell/MainWindowViewModel.cs) coordinates the workflows. For example, a market update changes the planner, which supplies the [route panel view model](../src/TradeFinder/Features/RoutePlanning/RoutePanelViewModel.cs) and overlay summary. Use compiled Avalonia bindings for state and ReactiveUI commands for actions. Keep platform operations such as window ownership, file pickers, pointer capture and control measurement in the views. The [headless tests](../tests/TestApp.cs) resolve windows from the same host registrations with temporary storage.
 
+Use Lucide.Avalonia for interface icons. For a labeled action, keep the button text in `Content` and set `shad:ButtonAssist.Icon="{LucideIconContent RefreshCw, 16}"`. For standalone icons, use `LucideIcon` with a theme brush.
+
 Keep code that belongs to one workflow in its folder. [Shared](../src/TradeFinder/Shared) holds the settings and observation models, local storage, cache serialization and Electron migration. It has no dependency on the shell or features. The [plugin contract](../src/TradeFinder.Plugins) has its own assembly so external providers can use it without referencing Avalonia.
 
 ## Publish for Windows x64

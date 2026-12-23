@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless.XUnit;
+using Lucide.Avalonia;
 using TradeFinder.Features.Overlay;
 using TradeFinder.Features.RoutePlanning;
 using TradeFinder.Shared;
@@ -86,9 +87,25 @@ public class OverlayTests
         var resources = Application.Current!.Resources;
         Assert.Equal("SELECTED TRADE ROUTE", widget.Title.Text);
         Assert.Same(resources["OverlayTitle"], widget.Title.Foreground);
+        Assert.Equal(LucideIconKind.Route, widget.TitleIcon.Kind);
+        Assert.Same(widget.Title.Foreground, widget.TitleIcon.Foreground);
         Assert.Same(resources["OverlayText"], widget.Body.Foreground);
         Assert.Same(resources["OverlayBackground"], widget.Background);
         Assert.Same(resources["OverlayBorder"], widget.BorderBrush);
+    }
+
+    [AvaloniaFact]
+    public void OffscreenIconResizesWithTheWidgetTitle()
+    {
+        var settings = new Widget(true, "TopLeft");
+        var widget = new OverlayWidget("cargo", "Cargo & budget", settings);
+        OffscreenLayout.Arrange(widget, 1);
+        var initialWidth = widget.TitleIcon.Bounds.Width;
+        Assert.True(initialWidth > 0);
+
+        widget.ApplySizes(settings with { TitleScale = 150 });
+        OffscreenLayout.Arrange(widget, 1);
+        Assert.Equal(initialWidth * 1.5, widget.TitleIcon.Bounds.Width);
     }
 
     [AvaloniaFact]

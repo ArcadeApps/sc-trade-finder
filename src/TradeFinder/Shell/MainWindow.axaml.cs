@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Lucide.Avalonia;
 using TradeFinder.Features.Overlay;
 using TradeFinder.Features.Preferences;
 using TradeFinder.Features.PriceReports;
@@ -66,7 +67,7 @@ public partial class MainWindow : ShadUI.Window
 
     private void UpdateOverlay()
     {
-        Indicator.Fill = (IBrush)Application.Current!.Resources[ViewModel.Telemetry.Balance == null ? "Accent" : "Gain"]!;
+        Indicator.Foreground = (IBrush)Application.Current!.Resources[ViewModel.Telemetry.Balance == null ? "Accent" : "Gain"]!;
         Overlay.Update(ViewModel.Overlay);
     }
 
@@ -92,5 +93,6 @@ public partial class MainWindow : ShadUI.Window
         Width = compact ? 640 : 1120;
         Height = compact ? 630 : 830;
         Compact.Content = compact ? "Expand" : "Compact";
+        CompactIcon.Kind = compact ? LucideIconKind.Maximize2 : LucideIconKind.Minimize2;
     }
 }

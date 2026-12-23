@@ -3,8 +3,11 @@
         Width="308" Padding="16,12" CornerRadius="10" BorderThickness="1"
         Background="{StaticResource OverlayBackground}" BorderBrush="{StaticResource OverlayBorder}">
   <StackPanel Spacing="6">
-    <TextBlock x:Name="Title" FontWeight="SemiBold" LetterSpacing="1"
-               Foreground="{StaticResource OverlayTitle}" TextWrapping="Wrap" />
+    <Grid x:Name="Heading" ColumnDefinitions="Auto,*" ColumnSpacing="7">
+      <LucideIcon x:Name="TitleIcon" VerticalAlignment="Center" Foreground="{StaticResource OverlayTitle}" />
+      <TextBlock Grid.Column="1" x:Name="Title" FontWeight="SemiBold" LetterSpacing="1" VerticalAlignment="Center"
+                 Foreground="{StaticResource OverlayTitle}" TextWrapping="Wrap" />
+    </Grid>
     <TextBlock x:Name="Body" Foreground="{StaticResource OverlayText}" TextWrapping="Wrap" />
   </StackPanel>
 </Border>

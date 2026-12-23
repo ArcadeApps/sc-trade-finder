@@ -9,6 +9,7 @@
 		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
 	</PropertyGroup>
 	<ItemGroup>
+		<PackageReference Include="Lucide.Avalonia" Version="0.2.36" />
 		<PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
 		<PackageReference Include="ReactiveUI.Avalonia" Version="12.1.9" />
 		<ProjectReference Include="../TradeFinder.Plugins/TradeFinder.Plugins.csproj" />

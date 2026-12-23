@@ -59,8 +59,9 @@ internal sealed class MainWindowViewModel : ReactiveObject, IDisposable
     public string Sync => markets.IsRefreshing ? "Syncing…" :
         planner.Book.FetchedAt is { } fetched ? Routes.Age(fetched) : "Offline";
     private bool MultipleProviders => Settings.AdditionalSources.Length > 0;
-    public bool CanOpenSource => MultipleProviders || markets.Website != null;
-    public string SourceLabel => markets.Label + (!MultipleProviders && markets.Website != null ? " ↗" : "");
+    public bool OpensWebsite => !MultipleProviders && markets.Website != null;
+    public bool CanOpenSource => MultipleProviders || OpensWebsite;
+    public string SourceLabel => markets.Label;
     public string SourceDetails => string.Join("\n", Settings.ActiveIds.Select(id =>
         $"{markets.ProviderName(id)} · {(markets.GetMarket(id) is { } data ? Routes.Age(data.FetchedAt) : "Offline")}"));
     public bool CanImport => planner.Book.Entries.Length > 0;
