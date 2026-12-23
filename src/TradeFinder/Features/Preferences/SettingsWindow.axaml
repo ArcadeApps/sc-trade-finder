@@ -15,7 +15,12 @@
     </ItemsPanelTemplate>
   </shad:Window.Resources>
   <Grid RowDefinitions="*,Auto" Margin="22" RowSpacing="16">
-    <TabControl x:Name="Tabs" HorizontalAlignment="Stretch">
+    <TabControl x:Name="Tabs" Classes="centered" HorizontalAlignment="Stretch">
+      <TabControl.Styles>
+        <Style Selector="TabControl.centered /template/ LayoutTransformControl#LayoutTransform">
+          <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+      </TabControl.Styles>
       <TabItem Header="Telemetry">
         <ScrollViewer>
           <StackPanel Spacing="16" Margin="0,18,0,0">
@@ -27,20 +32,20 @@
                 <TextBlock Classes="label" Text="STAR CITIZEN BASE FOLDER" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                   <TextBox x:Name="PathField" Text="{Binding GameBasePath, Mode=TwoWay}"
-                    PlaceholderText="/path/to/StarCitizen" />
+                           PlaceholderText="/path/to/StarCitizen" />
                   <Button Grid.Column="1" Content="Browse…" Classes="Outline" Click="Browse"
                           shad:ButtonAssist.Icon="{LucideIconContent FolderOpen, 16}" />
                 </Grid>
                 <TextBlock Classes="detail" Text="Trade Finder saves the folder path and checks for the active environment’s default profile each time it connects." />
                 <TextBlock Classes="label" Text="PASSPHRASE  ·  THIS SESSION ONLY" />
                 <TextBox x:Name="Passphrase" Text="{Binding Passphrase, Mode=TwoWay}" PasswordChar="●"
-                  PlaceholderText="Leave blank to use the game profile" />
+                         PlaceholderText="Leave blank to use the game profile" />
                 <TextBlock Classes="detail" Text="A typed passphrase overrides the profile until you quit. Clear both fields to disconnect. Trade Finder only reads telemetry on 127.0.0.1:2942." />
               </StackPanel>
             </shad:Card>
             <TextBlock Classes="detail" Text="3. Click Save settings and enter the game. Your location will appear in the planner as soon as Star Citizen reports it." />
             <CheckBox x:Name="LiveBalance" IsChecked="{Binding UseLiveBalance, Mode=TwoWay}"
-              Content="Use my live balance as the trade budget" />
+                      Content="Use my live balance as the trade budget" />
             <TextBlock Classes="detail" Text="While connected, use your full aUEC balance for route estimates. Your manual budget returns when the balance is unavailable." />
             <TextBlock Classes="detail" Text="The planner fills in cargo capacity for recognized ships. Choose the installed module if prompted. You can edit the SCU value for a partial load." />
           </StackPanel>
@@ -87,7 +92,7 @@
               <CheckBox x:Name="Enabled" IsChecked="{Binding Overlay.Enabled, Mode=TwoWay}" Content="Enable overlay" Margin="0,0,24,0" />
               <CheckBox x:Name="PassThrough" IsChecked="{Binding Overlay.ClickThrough, Mode=TwoWay}" Content="Click-through" />
               <CheckBox x:Name="AvoidOverlap" IsChecked="{Binding Overlay.AvoidOverlap, Mode=TwoWay}"
-                Content="Avoid overlapping widgets" Margin="24,0,0,0" />
+                        Content="Avoid overlapping widgets" Margin="24,0,0,0" />
             </WrapPanel>
             <Grid ColumnDefinitions="2*,*" ColumnSpacing="12">
               <StackPanel Spacing="6">
@@ -176,21 +181,21 @@
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="heading" Text="Planner colors" TextWrapping="Wrap" VerticalAlignment="Center" />
               <Button Grid.Column="1" x:Name="ResetColorsButton" Content="Reset planner colors" Classes="Outline small"
-                Command="{Binding Appearance.ResetColors}" shad:ButtonAssist.Icon="{LucideIconContent RotateCcw, 16}" />
+                      Command="{Binding Appearance.ResetColors}" shad:ButtonAssist.Icon="{LucideIconContent RotateCcw, 16}" />
             </Grid>
             <ItemsControl ItemsSource="{Binding Appearance.PlannerColors}" ItemTemplate="{StaticResource ColorTemplate}"
                           ItemsPanel="{StaticResource ColorGrid}" />
             <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
               <TextBlock Classes="heading" Text="Overlay colors" TextWrapping="Wrap" VerticalAlignment="Center" />
               <Button Grid.Column="1" x:Name="ResetOverlayColorsButton" Content="Reset overlay colors" Classes="Outline small"
-                Command="{Binding Appearance.ResetOverlayColors}" shad:ButtonAssist.Icon="{LucideIconContent RotateCcw, 16}" />
+                      Command="{Binding Appearance.ResetOverlayColors}" shad:ButtonAssist.Icon="{LucideIconContent RotateCcw, 16}" />
             </Grid>
             <ItemsControl ItemsSource="{Binding Appearance.OverlayColors}" ItemTemplate="{StaticResource ColorTemplate}"
                           ItemsPanel="{StaticResource ColorGrid}" />
             <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
               <TextBlock Classes="heading" Text="Overlay text size" TextWrapping="Wrap" VerticalAlignment="Center" />
               <Button Grid.Column="1" x:Name="ResetOverlaySizesButton" Content="Reset overlay sizes" Classes="Outline small"
-                Click="ResetOverlaySizes" shad:ButtonAssist.Icon="{LucideIconContent RotateCcw, 16}" />
+                      Click="ResetOverlaySizes" shad:ButtonAssist.Icon="{LucideIconContent RotateCcw, 16}" />
             </Grid>
             <TextBlock Classes="detail" Text="Adjust each widget between 80% and 200% in half-percent steps." />
             <Grid ColumnDefinitions="1.6*,*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="6">
@@ -209,7 +214,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
               <TextBlock Classes="heading" Text="Planner text size" TextWrapping="Wrap" VerticalAlignment="Center" />
               <Button Grid.Column="1" Content="Reset planner sizes" Classes="Outline small"
-                Command="{Binding Appearance.ResetSizes}" shad:ButtonAssist.Icon="{LucideIconContent RotateCcw, 16}" />
+                      Command="{Binding Appearance.ResetSizes}" shad:ButtonAssist.Icon="{LucideIconContent RotateCcw, 16}" />
             </Grid>
             <TextBlock Classes="detail" Text="Adjust each group between 80% and 200% in half-percent steps." />
             <ItemsControl ItemsSource="{Binding Appearance.Fonts}">
@@ -233,15 +238,15 @@
             <TextBlock Classes="detail" Text="Paste a link from ui.shadcn.com/create or a preset code to download its dark colors for the planner. Text sizes stay the same." />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
               <TextBox x:Name="ThemePreset" Text="{Binding Appearance.Preset, Mode=TwoWay}"
-                IsEnabled="{Binding !Appearance.Downloading}" MaxLength="2048"
-                PlaceholderText="https://ui.shadcn.com/create?preset=…"
+                       IsEnabled="{Binding !Appearance.Downloading}" MaxLength="2048"
+                       PlaceholderText="https://ui.shadcn.com/create?preset=…"
                        AutomationProperties.Name="shadcn Create link or preset code" />
               <Button Grid.Column="1" x:Name="ImportThemeButton" IsEnabled="{Binding !Appearance.Downloading}" Classes="Outline"
-                Content="Import colors" Command="{Binding Appearance.ImportTheme}"
-                shad:ButtonAssist.Icon="{LucideIconContent Download, 16}" />
+                      Content="Import colors" Command="{Binding Appearance.ImportTheme}"
+                      shad:ButtonAssist.Icon="{LucideIconContent Download, 16}" />
             </Grid>
             <CheckBox x:Name="IncludeOverlay" IsChecked="{Binding Appearance.IncludeOverlay, Mode=TwoWay}"
-              IsEnabled="{Binding !Appearance.Downloading}" Content="Also replace overlay colors" />
+                      IsEnabled="{Binding !Appearance.Downloading}" Content="Also replace overlay colors" />
             <TextBlock x:Name="ThemeStatus" Classes="detail" Text="{Binding Appearance.Status}"
                        IsVisible="{Binding Appearance.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <StackPanel x:Name="LinuxDisplay" Spacing="12" Margin="0,10,0,0">
@@ -261,7 +266,7 @@
                  Text="Settings saved" IsVisible="False" />
       <Button Grid.Column="1" x:Name="CloseButton" Classes="Outline" Content="Close" Click="CloseSettings" />
       <Button Grid.Column="2" x:Name="SaveButton" IsEnabled="{Binding !Appearance.Downloading}" Classes="Primary"
-        Content="Save settings" Command="{Binding Save}" shad:ButtonAssist.Icon="{LucideIconContent Save, 16}" />
+              Content="Save settings" Command="{Binding Save}" shad:ButtonAssist.Icon="{LucideIconContent Save, 16}" />
     </Grid>
   </Grid>
 </shad:Window>
