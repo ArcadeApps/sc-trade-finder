@@ -1,16 +1,17 @@
 using System.Xml;
 using Grpc.Core;
 using Grpc.Net.Client;
+using TradeFinder.Shared;
 using TradeFinder.Telemetry;
 
 namespace TradeFinder.Features.GameTelemetry;
 
-internal sealed class TelemetryMonitor(string profile, string passphrase)
+internal sealed class TelemetryMonitor(string gameBasePath, string passphrase)
 {
     private static readonly TelemetrySnapshot RejectedPassphrase =
         new(Status: "Telemetry passphrase rejected · Check Settings", NeedsSetup: true);
     private volatile TelemetrySnapshot latest = new(Status: "Connecting to Star Citizen…");
-    private string? rejected;
+    private (string? Profile, string Key)? rejected;
     public TelemetrySnapshot Latest => latest;
 
     private static string ReadPassphrase(string path)
@@ -28,7 +29,7 @@ internal sealed class TelemetryMonitor(string profile, string passphrase)
 
     public async Task Run(CancellationToken token)
     {
-        if (passphrase.Length == 0 && profile.Length == 0)
+        if (passphrase.Length == 0 && gameBasePath.Length == 0)
         {
             latest = new(Status: "Set up telemetry in Settings", NeedsSetup: true);
             return;
@@ -44,13 +45,23 @@ internal sealed class TelemetryMonitor(string profile, string passphrase)
             await Task.Delay(TimeSpan.FromSeconds(3), token);
     }
 
-    // Retry transport failures. After rejection wait for a new profile key or settings change.
+    // Retry transport failures. After rejection wait for a different profile, key or settings.
     internal async Task<bool> ConnectOnce(GameTelemetryService.GameTelemetryServiceClient client, CancellationToken token)
     {
         string key = passphrase;
+        string? profile = null;
         if (key.Length == 0)
         {
-            try { key = ReadPassphrase(profile); }
+            try
+            {
+                profile = GameInstallation.FindProfile(gameBasePath);
+                if (profile == null)
+                {
+                    latest = new(Status: "No game profile found · Check the Star Citizen folder in Settings", NeedsSetup: true);
+                    return true;
+                }
+                key = ReadPassphrase(profile);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException or ArgumentException)
             {
                 latest = new(Status: "Cannot read game profile · Check Settings", NeedsSetup: true);
@@ -63,11 +74,12 @@ internal sealed class TelemetryMonitor(string profile, string passphrase)
             return true;
         }
 
-        if (key == rejected)
+        if (rejected == (profile, key))
         {
             latest = RejectedPassphrase;
             return true;
         }
+        rejected = null;
         try
         {
             await Stream(client, key, token);
@@ -75,7 +87,7 @@ internal sealed class TelemetryMonitor(string profile, string passphrase)
         }
         catch (RpcException ex) when (ex.StatusCode == StatusCode.Unauthenticated)
         {
-            rejected = key;
+            rejected = (profile, key);
             latest = RejectedPassphrase;
             return passphrase.Length == 0;
         }

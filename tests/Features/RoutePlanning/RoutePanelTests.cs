@@ -202,11 +202,11 @@ public class RoutePanelTests : IDisposable
 
     [AvaloniaTheory]
     [InlineData("", "", true)]
-    [InlineData("/game/attributes.xml", "", false)]
+    [InlineData("/game/StarCitizen", "", false)]
     [InlineData("", "session-only", false)]
-    public void StartingLocationCardOnlyAppearsWithoutTelemetrySetup(string profile, string passphrase, bool visible)
+    public void StartingLocationCardOnlyAppearsWithoutTelemetrySetup(string gameBasePath, string passphrase, bool visible)
     {
-        var settings = new Settings { TelemetryProfile = profile, SessionPassphrase = passphrase };
+        var settings = new Settings { GameBasePath = gameBasePath, SessionPassphrase = passphrase };
         var window = TestApp.CreateWindow(new Storage(temp.FullName), (settings, SampleMarket.Create(), null));
         window.Show();
         Assert.Equal(visible, window.Plan.FindControl<ShadUI.Card>("EmptyCard")!.IsVisible);
@@ -249,7 +249,7 @@ public class RoutePanelTests : IDisposable
     [AvaloniaFact]
     public void SimpleModeUsesOnlyLiveMatchesAndOffersSetupOnCredentialErrors()
     {
-        var planner = new Planner(new Settings { Origin = 1, TelemetryProfile = "/game/attributes.xml" });
+        var planner = new Planner(new Settings { Origin = 1, GameBasePath = "/game/StarCitizen" });
         planner.SetMarket(SampleMarket.Create());
         var model = new RoutePanelViewModel(planner);
         var panel = new RoutePanel { DataContext = model };

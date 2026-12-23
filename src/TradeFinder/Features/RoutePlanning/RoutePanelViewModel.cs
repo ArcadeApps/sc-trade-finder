@@ -184,11 +184,11 @@ internal sealed record EmptyTrade(string Title, string Hint, bool Setup = false,
         var settings = planner.Settings;
         if (planner.Automatic && planner.Telemetry.Name == null)
         {
-            var configured = settings.TelemetryProfile.Length > 0 || settings.SessionPassphrase.Length > 0;
+            var configured = settings.GameBasePath.Length > 0 || settings.SessionPassphrase.Length > 0;
             if (configured && !planner.Telemetry.NeedsSetup) return null;
             return planner.Simple
                 ? new("Connect to Star Citizen",
-                    "Simple mode uses your live location. Enable Game Telemetry in Star Citizen, then select your attributes.xml profile or enter the in-game passphrase in Settings.", Setup: true)
+                    "Simple mode uses your live location. Enable Game Telemetry in Star Citizen, then select the StarCitizen base folder or enter the in-game passphrase in Settings.", Setup: true)
                 : new("Set your starting location",
                     "Enable Game Telemetry in Star Citizen and connect in Settings, or choose a terminal manually.", Setup: true, Manual: true);
         }

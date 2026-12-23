@@ -11,6 +11,7 @@ internal sealed class SettingsViewModel : ReactiveObject
     private readonly Dictionary<string, Dictionary<string, string>> options, secrets;
     internal HashSet<string> EnabledIds { get; }
     private readonly PluginCatalog plugins;
+    private string savedGameBasePath;
     internal OverlayPlacement Placement { get; }
     internal OverlaySettings Overlay { get; }
     public AppearanceViewModel Appearance { get; }
@@ -23,7 +24,7 @@ internal sealed class SettingsViewModel : ReactiveObject
     public string PluginErrors => string.Join("\n", plugins.Errors);
     public string PluginPath { get; }
     public string? Error { get => field; private set => this.RaiseAndSetIfChanged(ref field, value); }
-    public string? Profile { get => field; set => this.RaiseAndSetIfChanged(ref field, value); }
+    public string? GameBasePath { get => field; set => this.RaiseAndSetIfChanged(ref field, value); }
     public string? Passphrase { get => field; set => this.RaiseAndSetIfChanged(ref field, value); }
     public bool UseLiveBalance { get => field; set => this.RaiseAndSetIfChanged(ref field, value); }
     public bool ExperimentalWayland { get => field; set => this.RaiseAndSetIfChanged(ref field, value); }
@@ -39,7 +40,7 @@ internal sealed class SettingsViewModel : ReactiveObject
         options = CopyConfiguration(settings.PluginOptions);
         secrets = CopyConfiguration(settings.PluginSecrets);
         ExperimentalWayland = settings.ExperimentalWayland;
-        Profile = settings.TelemetryProfile;
+        GameBasePath = savedGameBasePath = settings.GameBasePath;
         Passphrase = settings.SessionPassphrase;
         UseLiveBalance = settings.UseLiveBalance;
         Overlay = settings.Overlay.Normalize();
@@ -80,9 +81,15 @@ internal sealed class SettingsViewModel : ReactiveObject
     internal string? Validate()
     {
         if (EnabledIds.Count == 0) return "Enable at least one market provider in Plugins.";
-        string path = Profile?.Trim() ?? "";
-        if (path.Length > 0 && (!Path.IsPathFullyQualified(path) || path.Contains((char)0) || path.Length > 4096 || Directory.Exists(path)))
-            return "Enter an absolute path to attributes.xml or leave it empty.";
+        string path = GameBasePath?.Trim() ?? "";
+        // An offline game drive shouldn't block unrelated preferences or a manual passphrase.
+        if (path.Length > 0 && path != savedGameBasePath)
+        {
+            if (!Path.IsPathFullyQualified(path) || !Directory.Exists(path))
+                return "Enter an absolute path to the StarCitizen folder or leave it empty.";
+            if (GameInstallation.ProfileIn(path) != null)
+                return "Select the StarCitizen folder one level above the game environment.";
+        }
         if (Passphrase is { Length: > 0 } key && !TelemetryMonitor.Valid(key))
             return "Use up to 128 printable ASCII characters for the passphrase.";
         return null;
@@ -111,7 +118,7 @@ internal sealed class SettingsViewModel : ReactiveObject
         settings.PluginOptions = CopyConfiguration(options);
         settings.PluginSecrets = CopyConfiguration(secrets);
         settings.ExperimentalWayland = ExperimentalWayland;
-        settings.TelemetryProfile = Profile?.Trim() ?? "";
+        settings.GameBasePath = savedGameBasePath = GameBasePath?.Trim() ?? "";
         settings.SessionPassphrase = Passphrase ?? "";
         settings.UseLiveBalance = UseLiveBalance;
         Overlay.Opacity = (double)(Opacity ?? 90);

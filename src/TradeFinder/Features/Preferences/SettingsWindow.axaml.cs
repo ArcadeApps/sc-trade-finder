@@ -49,7 +49,7 @@ public partial class SettingsWindow : ShadUI.Window
         }
         if (OperatingSystem.IsWindows())
         {
-            PathField.PlaceholderText = @"…\StarCitizen\LIVE\user\client\0\Profiles\default\attributes.xml";
+            PathField.PlaceholderText = @"…\Roberts Space Industries\StarCitizen";
             OverlayHelp.Text = "Ctrl+Shift+Space toggles visibility. Ctrl+Shift+X toggles click-through. Double-click a widget to restore click-through.";
         }
         InitializeAppearance();
@@ -58,12 +58,12 @@ public partial class SettingsWindow : ShadUI.Window
 
     private async void Browse(object? sender, RoutedEventArgs e)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new()
+        var folders = await StorageProvider.OpenFolderPickerAsync(new()
         {
-            Title = "Choose Star Citizen profile attributes.xml",
-            FileTypeFilter = [new("Game profile") { Patterns = ["attributes.xml"] }, FilePickerFileTypes.All]
+            Title = "Choose the StarCitizen folder containing LIVE or other environments",
+            AllowMultiple = false
         });
-        if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) model.Profile = path;
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) model.GameBasePath = path;
     }
 
     private void CloseSettings(object? sender, RoutedEventArgs e) => Close();

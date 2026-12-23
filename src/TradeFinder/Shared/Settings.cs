@@ -46,22 +46,28 @@ public sealed class Settings
     }
 
     public bool ExperimentalWayland { get; set; }
-    public string TelemetryProfile { get; set; } = "";
+    public string GameBasePath { get; set; } = "";
     [JsonIgnore] public string SessionPassphrase { get; set; } = "";
     public bool UseLiveBalance { get; set; }
 
-    // Migrate old installations without keeping a log path or copying a secret.
+    // Older versions saved a file inside one environment.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TelemetryProfile
+    {
+        get => null;
+        set
+        {
+            if (string.IsNullOrEmpty(GameBasePath)) GameBasePath = GameInstallation.BasePathFromFile(value, log: false);
+        }
+    }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? GameLogPath
     {
         get => null;
         set
         {
-            if (string.IsNullOrEmpty(value) || !Path.IsPathFullyQualified(value)) return;
-            var root = Path.GetDirectoryName(value);
-            if (root == null) return;
-            var user = Directory.Exists(Path.Combine(root, "USER")) ? "USER" : "user";
-            TelemetryProfile = Path.Combine(root, user, "client", "0", "Profiles", "default", "attributes.xml");
+            if (string.IsNullOrEmpty(GameBasePath)) GameBasePath = GameInstallation.BasePathFromFile(value, log: true);
         }
     }
     public string FilterMode { get; set; } = "simple";

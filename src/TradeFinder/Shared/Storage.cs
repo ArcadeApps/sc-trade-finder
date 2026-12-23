@@ -58,7 +58,7 @@ internal sealed class Storage(string directory)
             id != settings.SourceId).Distinct().ToArray();
         settings.PluginOptions ??= [];
         settings.OtherSources ??= [];
-        settings.TelemetryProfile ??= "";
+        settings.GameBasePath ??= "";
         settings.ShipModules ??= [];
         settings.Overlay = (settings.Overlay ?? new()).Normalize();
         settings.Observations ??= [];

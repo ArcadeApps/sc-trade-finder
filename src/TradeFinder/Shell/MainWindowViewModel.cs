@@ -101,7 +101,7 @@ internal sealed class MainWindowViewModel : ReactiveObject, IDisposable
 
     private void Connect()
     {
-        _ = telemetry.ConnectAsync(Settings.TelemetryProfile, Settings.SessionPassphrase);
+        _ = telemetry.ConnectAsync(Settings.GameBasePath, Settings.SessionPassphrase);
         Poll();
     }
 
@@ -169,7 +169,7 @@ internal sealed class MainWindowViewModel : ReactiveObject, IDisposable
 
     public string? ApplySettings(SettingsViewModel draft)
     {
-        var previous = (Settings.TelemetryProfile, Settings.SessionPassphrase);
+        var previous = (Settings.GameBasePath, Settings.SessionPassphrase);
         var oldSources = Settings.ActiveIds;
         draft.ApplyTo(Settings);
         var switched = !oldSources.SequenceEqual(Settings.ActiveIds);
@@ -181,7 +181,7 @@ internal sealed class MainWindowViewModel : ReactiveObject, IDisposable
         else planner.Calculate(keepSelection: true);
         AppearanceChanged?.Invoke();
         var warning = TrySave();
-        if (!telemetry.Started || previous != (Settings.TelemetryProfile, Settings.SessionPassphrase)) Connect();
+        if (!telemetry.Started || previous != (Settings.GameBasePath, Settings.SessionPassphrase)) Connect();
         UpdatePlanner();
         if (switched || draft.ConfigurationChanged) _ = RefreshMarket(restart: true);
         return warning;

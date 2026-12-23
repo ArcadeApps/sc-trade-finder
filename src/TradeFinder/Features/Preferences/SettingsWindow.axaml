@@ -15,23 +15,23 @@
     </ItemsPanelTemplate>
   </shad:Window.Resources>
   <Grid RowDefinitions="*,Auto" Margin="22" RowSpacing="16">
-    <TabControl x:Name="Tabs">
+    <TabControl x:Name="Tabs" HorizontalAlignment="Stretch">
       <TabItem Header="Telemetry">
         <ScrollViewer>
           <StackPanel Spacing="16" Margin="0,18,0,0">
             <TextBlock Classes="heading" Text="Star Citizen telemetry" />
             <TextBlock Classes="detail" Text="1. In Star Citizen, open Options → Comms, FOIP, VR &amp; Head Tracking. Set Game Telemetry to Yes and Local Services Access to Local Only. Actions and debug info can stay off." />
-            <TextBlock Classes="detail" Text="2. Click Browse to select your default profile (attributes.xml), or enter the passphrase shown in the game’s telemetry settings." />
+            <TextBlock Classes="detail" Text="2. Click Browse to select the StarCitizen folder that contains LIVE, PTU or other game environments. You can also enter the passphrase from the game’s telemetry settings." />
             <shad:Card>
               <StackPanel Spacing="12">
-                <TextBlock Classes="label" Text="GAME PROFILE  ·  ATTRIBUTES.XML" />
+                <TextBlock Classes="label" Text="STAR CITIZEN BASE FOLDER" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                  <TextBox x:Name="PathField" Text="{Binding Profile, Mode=TwoWay}"
-                    PlaceholderText="/path/to/StarCitizen/LIVE/user/client/0/Profiles/default/attributes.xml" />
+                  <TextBox x:Name="PathField" Text="{Binding GameBasePath, Mode=TwoWay}"
+                    PlaceholderText="/path/to/StarCitizen" />
                   <Button Grid.Column="1" Content="Browse…" Classes="Outline" Click="Browse"
                           shad:ButtonAssist.Icon="{LucideIconContent FolderOpen, 16}" />
                 </Grid>
-                <TextBlock Classes="detail" Text="Select your profile to read the telemetry passphrase on connection. Only the file path is saved." />
+                <TextBlock Classes="detail" Text="Trade Finder saves the folder path and checks for the active environment’s default profile each time it connects." />
                 <TextBlock Classes="label" Text="PASSPHRASE  ·  THIS SESSION ONLY" />
                 <TextBox x:Name="Passphrase" Text="{Binding Passphrase, Mode=TwoWay}" PasswordChar="●"
                   PlaceholderText="Leave blank to use the game profile" />

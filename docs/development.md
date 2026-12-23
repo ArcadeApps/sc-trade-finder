@@ -13,7 +13,7 @@ The tests cover plugin discovery and configuration, ranking across providers, ca
 
 To test Tesseract, set `SC_OCR_SAMPLE` to the absolute path of a high-contrast image containing `GOLD PRICE 1200 aUEC`, then run `dotnet test`.
 
-To test telemetry with a live character, configure a profile, enter the game and run `SC_TELEMETRY_SMOKE=1 dotnet test`. The test reads the configured profile and needs the game to report your character's balance.
+To test telemetry with a live character, select the StarCitizen base folder in Settings, enter the game and run `SC_TELEMETRY_SMOKE=1 dotnet test`. The test finds the environment’s default profile and needs the game to report your character's balance.
 
 ## Updating game data
 

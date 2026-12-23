@@ -12,12 +12,26 @@ public class StorageTests : IDisposable
     public void Dispose() => temp.Delete(true);
 
     [Fact]
+    public void SavedProfileMigratesToBaseFolderEvenWhenTheEnvironmentIsMissing()
+    {
+        var file = Path.Combine(temp.FullName, "companion.json");
+        var profile = Path.Combine(temp.FullName, "PTU", "USER", "client", "0", "Profiles", "default", "attributes.xml");
+        File.WriteAllText(file, JsonSerializer.Serialize(new { telemetryProfile = profile }));
+        var storage = new Storage(temp.FullName);
+        var settings = storage.Load().Settings;
+        Assert.Equal(temp.FullName, settings.GameBasePath);
+        storage.Save(settings);
+        Assert.DoesNotContain("telemetryProfile", File.ReadAllText(file));
+        Assert.Equal(temp.FullName, storage.Load().Settings.GameBasePath);
+    }
+
+    [Fact]
     public void SettingsAndCacheMigrateFromElectronWithoutModifyingSource()
     {
         var old = Path.Combine(temp.FullName, "settings.json");
         File.WriteAllText(old, JsonSerializer.Serialize(new
         {
-            gameLogPath = Path.Combine(temp.FullName, "Game.log"),
+            gameLogPath = Path.Combine(temp.FullName, "LIVE", "Game.log"),
             overlay = new { enabled = false, widgets = new { route = new { enabled = true, x = 50, y = 50 } } }
         }));
         var level = Directory.CreateDirectory(Path.Combine(temp.FullName, "Local Storage", "leveldb"));
@@ -49,7 +63,7 @@ public class StorageTests : IDisposable
         Assert.Equal(650000, s.Budget);
         Assert.Equal("Stanton", s.StarSystem);
         Assert.Equal(112.5, s.Scale("body"));
-        Assert.Equal(Path.Combine(temp.FullName, "user", "client", "0", "Profiles", "default", "attributes.xml"), s.TelemetryProfile);
+        Assert.Equal(temp.FullName, s.GameBasePath);
         Assert.False(s.Overlay.Enabled);
         Assert.Equal("Center", s.Overlay.Widgets["route"].Anchor);
         Assert.Equal(24, s.Overlay.Widgets["route"].MarginX);

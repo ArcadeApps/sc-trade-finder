@@ -37,7 +37,7 @@ public class HostTests : IDisposable
         Assert.Equal(3, storage.Load().Settings.Cargo);
 
         var first = services.GetRequiredService<SettingsViewModel>();
-        first.Profile = "relative.xml";
+        first.GameBasePath = "relative";
         first.Overlay.Enabled = false;
         first.Providers[0].Enabled = false;
         Assert.Contains("provider", first.Validate());
@@ -46,7 +46,7 @@ public class HostTests : IDisposable
         var second = services.GetRequiredService<SettingsViewModel>();
         Assert.NotSame(first, second);
         Assert.True(second.Overlay.Enabled);
-        Assert.Empty(second.Profile!);
+        Assert.Empty(second.GameBasePath!);
         Assert.Null(second.Validate());
         Assert.False(services.GetRequiredService<TelemetrySession>().Started);
         Assert.False(services.GetRequiredService<MarketSession>().IsRefreshing);

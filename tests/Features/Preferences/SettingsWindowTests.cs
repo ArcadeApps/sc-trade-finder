@@ -331,14 +331,24 @@ public class SettingsWindowTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void TelemetrySettingsPersistOnlyProfilePathAndBudgetPreference()
+    public void TelemetrySettingsPersistOnlyBaseFolderAndBudgetPreference()
     {
         var storage = new Storage(temp.FullName);
         var settings = new Settings();
         var dialog = new SettingsWindow(settings);
         dialog.Show();
-        var profile = Path.Combine(temp.FullName, "Star Citizen", "attributes.xml");
-        dialog.FindControl<TextBox>("PathField")!.Text = profile;
+        var game = Path.Combine(temp.FullName, "StarCitizen");
+        var live = Path.Combine(game, "LIVE");
+        var folder = Directory.CreateDirectory(Path.Combine(live, "user", "client", "0", "Profiles", "default"));
+        var profile = Path.Combine(folder.FullName, "attributes.xml");
+        File.WriteAllText(profile, "");
+        var path = dialog.FindControl<TextBox>("PathField")!;
+        path.Text = profile;
+        Assert.NotNull(dialog.ViewModel.Validate());
+        path.Text = live;
+        Assert.Contains("one level above", dialog.ViewModel.Validate());
+        path.Text = game;
+        Assert.Null(dialog.ViewModel.Validate());
         dialog.FindControl<TextBox>("Passphrase")!.Text = "session-only";
         dialog.FindControl<CheckBox>("LiveBalance")!.IsChecked = true;
         Assert.Empty(settings.SessionPassphrase);
@@ -350,9 +360,20 @@ public class SettingsWindowTests : IDisposable
         Assert.DoesNotContain("session-only", json);
         Assert.DoesNotContain("gameLogPath", json);
         var saved = storage.Load().Settings;
-        Assert.Equal(profile, saved.TelemetryProfile);
+        Assert.DoesNotContain("telemetryProfile", json);
+        Assert.Equal(game, saved.GameBasePath);
         Assert.True(saved.UseLiveBalance);
         Assert.Empty(saved.SessionPassphrase);
+    }
+
+    [AvaloniaFact]
+    public void OfflineGameFolderAllowsSessionPassphrase()
+    {
+        var settings = new Settings { GameBasePath = Path.Combine(temp.FullName, "Offline") };
+        var draft = new SettingsViewModel(settings, new Storage(temp.FullName)) { Passphrase = "session-only" };
+        Assert.Null(draft.Validate());
+        draft.GameBasePath = Path.Combine(temp.FullName, "Missing");
+        Assert.NotNull(draft.Validate());
     }
 
     [AvaloniaFact]

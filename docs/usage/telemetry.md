@@ -3,8 +3,10 @@
 [← Usage guide](README.md)
 
 1. In Star Citizen 5.0, open **Options → Comms, FOIP, VR & Head Tracking**. Set **Game Telemetry** to **Yes** and **Local Services Access** to **Local Only**. You can leave actions and debug information off.
-2. In Trade Finder, open **Settings → Telemetry**. If you previously selected `Game.log`, the app uses the installation directory to find your default profile. Otherwise, click **Browse** and choose `StarCitizen\LIVE\user\client\0\Profiles\default\attributes.xml` in your Windows game installation or the corresponding file in your Linux Proton prefix. You can also enter the in-game passphrase. It overrides the profile until you quit.
+2. In Trade Finder, open **Settings → Telemetry**. Click **Browse** and choose the `StarCitizen` folder that contains `LIVE`, `PTU` or other game environments. On Linux, select the same folder in your Proton installation. A typed in-game passphrase overrides automatic detection until you quit.
 3. Save your settings. Look for your location and balance in the status bar. Hover over it to see the location hierarchy, record ID and flight details.
+
+Trade Finder converts previously saved `attributes.xml` and `Game.log` paths to the base folder automatically. Each time it connects, it checks each environment for `user/client/0/Profiles/default/attributes.xml`. If several profiles exist, the newest `Game.log` timestamp indicates which environment to use. If logs are missing or tied, the newest profile wins.
 
 The **Location & flight** overlay shows your ship, fuel levels, quantum destination and ETA when the game supplies them.
 
@@ -22,4 +24,4 @@ The planner uses the most specific location the game shows. It looks up [English
 
 A missing location, loading screen or disconnect clears automatic matches. **Simple** mode waits for a new location. To pick a terminal manually, switch to **Advanced** and turn off **Follow telemetry**. The app retries dropped connections and rereads your profile on reconnect. If the game rejects the passphrase, enter a new one in settings or wait for the game to update your profile.
 
-The app reads the [Game Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/) over local gRPC at `127.0.0.1:2942`. It sends no game actions. It saves the profile path, budget preference and your module choices. The passphrase and live data stay in memory. Clear both connection fields to disconnect.
+The app reads the [Game Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/) over local gRPC at `127.0.0.1:2942`. It sends no game actions. It saves the base folder, budget preference and your module choices. The passphrase and live data stay in memory. Clear both connection fields to disconnect.

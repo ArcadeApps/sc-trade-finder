@@ -20,12 +20,12 @@ internal sealed class TelemetrySession : IDisposable
         failure = null;
     }
 
-    public async Task ConnectAsync(string profile, string passphrase)
+    public async Task ConnectAsync(string gameBasePath, string passphrase)
     {
         Stop();
         connection = new();
         var token = connection.Token;
-        var current = monitor = new TelemetryMonitor(profile, passphrase);
+        var current = monitor = new TelemetryMonitor(gameBasePath, passphrase);
         try { await Task.Run(() => current.Run(token), token); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)

@@ -236,25 +236,68 @@ public class TelemetryTests
         }
     }
 
+    private static string WriteProfile(string game, string environment, string user, string key)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(game, environment, user, "client", "0", "Profiles", "default"));
+        var path = Path.Combine(folder.FullName, "attributes.xml");
+        File.WriteAllText(path,
+            $"""<Attributes><Attr name="GameTelemetryPassphrase" value="{key}" /></Attributes>""");
+        return path;
+    }
+
+    [Fact]
+    public async Task ReconnectScansEnvironmentsUsingLogActivityThenProfileTimestamps()
+    {
+        var game = Directory.CreateTempSubdirectory();
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var client = new FakeClient();
+            var monitor = new TelemetryMonitor(game.FullName, "");
+            Assert.True(await monitor.ConnectOnce(client, token));
+            Assert.True(monitor.Latest.NeedsSetup);
+            Assert.Empty(client.Headers);
+
+            var live = WriteProfile(game.FullName, "LIVE", "user", "live");
+            var ptu = WriteProfile(game.FullName, "PTU", "USER", "ptu");
+            var now = DateTime.UtcNow;
+            File.SetLastWriteTimeUtc(live, now.AddDays(-2));
+            File.SetLastWriteTimeUtc(ptu, now.AddDays(-1));
+            Assert.True(await monitor.ConnectOnce(client, token));
+            Assert.Contains("rejected", monitor.Latest.Label);
+
+            client.Result = StatusCode.Unavailable;
+            var liveLog = Path.Combine(game.FullName, "LIVE", "Game.log");
+            var ptuLog = Path.Combine(game.FullName, "PTU", "Game.log");
+            File.WriteAllText(liveLog, "");
+            File.WriteAllText(ptuLog, "");
+            File.SetLastWriteTimeUtc(liveLog, now.AddHours(-2));
+            File.SetLastWriteTimeUtc(ptuLog, now.AddHours(-3));
+            Assert.True(await monitor.ConnectOnce(client, token));
+            File.SetLastWriteTimeUtc(ptuLog, now);
+            Assert.True(await monitor.ConnectOnce(client, token));
+            Assert.Equal(["Bearer ptu", "Bearer live", "Bearer ptu"], client.Headers);
+        }
+        finally { game.Delete(true); }
+    }
+
     [Fact]
     public async Task RejectedKeyWaitsForProfileRotationAndDroppedStreamsClearTheSnapshot()
     {
-        var path = Path.GetTempFileName();
-        void Profile(string key) => File.WriteAllText(path,
-            $"""<Attributes><Attr name="GameTelemetryPassphrase" value="{key}" /></Attributes>""");
+        var game = Directory.CreateTempSubdirectory();
         try
         {
-            Profile("old");
+            WriteProfile(game.FullName, "LIVE", "user", "old");
             var token = TestContext.Current.CancellationToken;
             var client = new FakeClient();
-            var monitor = new TelemetryMonitor(path, "");
+            var monitor = new TelemetryMonitor(game.FullName, "");
             Assert.True(await monitor.ConnectOnce(client, token));
             Assert.Contains("rejected", monitor.Latest.Label);
             Assert.True(monitor.Latest.NeedsSetup);
             Assert.True(await monitor.ConnectOnce(client, token));
             Assert.Equal(["Bearer old"], client.Headers);
 
-            Profile("new");
+            WriteProfile(game.FullName, "LIVE", "user", "new");
             client.Result = StatusCode.Unavailable;
             int frames = 0;
             client.OnFrame = () =>
@@ -271,11 +314,11 @@ public class TelemetryTests
             Assert.Equal(["Bearer old", "Bearer new", "Bearer new"], client.Headers);
 
             client.Result = StatusCode.Unauthenticated;
-            var manual = new TelemetryMonitor(path, "override");
+            var manual = new TelemetryMonitor("", "override");
             Assert.False(await manual.ConnectOnce(client, token));
             Assert.Equal("Bearer override", client.Headers[^1]);
         }
-        finally { File.Delete(path); }
+        finally { game.Delete(true); }
     }
 
     [Fact]
@@ -283,7 +326,7 @@ public class TelemetryTests
     {
         if (Environment.GetEnvironmentVariable("SC_TELEMETRY_SMOKE") != "1") Assert.Skip("Requires a running game.");
         var (settings, market, _) = Storage.Default.Load();
-        var monitor = new TelemetryMonitor(settings.TelemetryProfile, "");
+        var monitor = new TelemetryMonitor(settings.GameBasePath, "");
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var task = monitor.Run(cancel.Token);
         try
