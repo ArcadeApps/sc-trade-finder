@@ -5,3 +5,5 @@ obj/
 .vs/
 .idea/
 TestResults/
+*.pfx
+*.p12

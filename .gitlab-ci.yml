@@ -51,9 +51,47 @@ linux-x64:
   before_script:
     - arch_package="sc-trade-finder-${CI_COMMIT_TAG#v}-1-x86_64.pkg.tar.zst"
 
+windows-x64:
+  extends: .release-tag
+  stage: test
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  script:
+    - dotnet publish src/TradeFinder -c Release -p:PublishProfile=Windows -p:Version="${CI_COMMIT_TAG#v}" -o bin/windows
+  artifacts:
+    access: maintainer
+    expire_in: 1 day
+    paths:
+      - bin/windows/TradeFinder.exe
+
+sign-windows:
+  extends: .release-tag
+  stage: package
+  image: debian:trixie-slim
+  dependencies: [windows-x64]
+  environment:
+    name: windows-signing
+    action: prepare
+  script:
+    - test "$CI_COMMIT_REF_PROTECTED" = true
+    - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl jq openssl osslsigncode
+    - |
+      set -o pipefail
+      files="$CI_API_V4_URL/projects/$CI_PROJECT_ID/secure_files"
+      id=$(curl -fsS --header "JOB-TOKEN: $CI_JOB_TOKEN" "$files" |
+        jq -er '.[] | select(.name == "trade-finder.pfx") | .id')
+      curl -fsS --header "JOB-TOKEN: $CI_JOB_TOKEN" "$files/$id/download" |
+        bash packaging/windows/sign.sh bin/windows/TradeFinder.exe TradeFinder.exe
+    - sha256sum TradeFinder.exe > TradeFinder.exe.sha256
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - TradeFinder.exe
+      - TradeFinder.exe.sha256
+
 archlinux:
   extends: .release-tag
   stage: package
+  dependencies: [linux-x64]
   image: archlinux:base-devel
   script:
     - build_dir=$(mktemp -d)
@@ -74,19 +112,23 @@ archlinux:
 release:
   extends: .release-tag
   stage: deploy
+  dependencies: [linux-x64, archlinux, sign-windows]
   image:
     name: registry.gitlab.com/gitlab-org/cli:v1.132.0
     entrypoint: [""]
   variables:
     GLAB_ENABLE_CI_AUTOLOGIN: "true"
   script:
+    - sha256sum -c TradeFinder.exe.sha256
     - sha256sum -c sc-trade-finder-linux-x64.tar.gz.sha256
     - sha256sum -c "$arch_package.sha256"
     - >
       glab release create "$CI_COMMIT_TAG"
+      TradeFinder.exe TradeFinder.exe.sha256
       sc-trade-finder-linux-x64.tar.gz sc-trade-finder-linux-x64.tar.gz.sha256
       "$arch_package" "$arch_package.sha256"
       --use-package-registry --package-name sc-trade-finder
       --name "SC Trade Finder $CI_COMMIT_TAG"
-      --notes 'Extract the Linux x64 archive and run `./sc-trade-finder/TradeFinder --show`.
+      --notes 'On Windows, run `TradeFinder.exe` (self-signed).
+      On Linux, extract the x64 archive and run `./sc-trade-finder/TradeFinder --show`.
       On Arch Linux, run `sudo pacman -U '"$arch_package"'` and then `sc-trade-finder --show`.'

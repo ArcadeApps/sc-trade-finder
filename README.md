@@ -26,7 +26,9 @@
 
 ### Windows x64
 
-Download `TradeFinder.exe` from [GitHub Releases](https://github.com/ArcadeApps/sc-trade-finder/releases) and double-click it to open the planner. The executable includes .NET. To build it yourself, see [Publish for Windows](docs/development.md#publish-for-windows-x64).
+Download `TradeFinder.exe` from GitHub or GitLab Releases and double-click it to open the planner. The executable includes .NET. To build it yourself, see [Publish for Windows](docs/development.md#publish-for-windows-x64).
+
+New Windows releases are self-signed. Windows may still show an unknown publisher or SmartScreen warning. You can [verify the signature](docs/development.md#verify-a-windows-release) without installing a root certificate.
 
 ### Linux x64
 

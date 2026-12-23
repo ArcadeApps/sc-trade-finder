@@ -48,6 +48,25 @@ dotnet publish src/TradeFinder -c Release -p:PublishProfile=Windows -o bin/windo
 
 Distribute `bin/windows/TradeFinder.exe` on its own. The debug symbols are optional. The app loads plugins separately from the user's plugin directory.
 
+### Verify a Windows release
+
+GitHub and GitLab sign `TradeFinder.exe` on version tag pushes. Local builds and ordinary CI builds are unsigned. The self-signed certificate identifies releases signed with the same key. Windows does not trust it by default.
+
+To check a download with Bash, OpenSSL and `osslsigncode`, run these commands in the download directory. The SHA-256 fingerprint must match the one in the [signing script](../packaging/windows/sign.sh) from a trusted checkout. This check leaves the system trust store unchanged.
+
+```sh
+osslsigncode extract-signature -pem -in TradeFinder.exe -out signature.pem &&
+openssl pkcs7 -in signature.pem -print_certs -out signer.pem &&
+osslsigncode verify -CAfile signer.pem -in TradeFinder.exe \
+  -require-leaf-hash sha256:4217ac64bd41f5d6cb8f408616bb5f7f5b23ea3c134ae3772192425c504e65b0
+```
+
+### Windows release signing
+
+Both pipelines use the same password-encrypted PKCS#12 file. GitHub Actions reads its Base64 encoding from the repository secret `WINDOWS_SIGNING_PFX_BASE64`. GitLab downloads `trade-finder.pfx` from project Secure Files. Store `WINDOWS_SIGNING_PASSWORD` as a GitHub repository secret and a protected, masked, hidden GitLab variable scoped to `windows-signing`. Keep GitLab tags matching `v*.*.*` protected so the signing job can read the password.
+
+The signing script checks the signature and certificate fingerprint before either pipeline computes the Windows checksum. Missing credentials or a failed check stop publication. The signatures have no trusted timestamp. Rotate the key before the certificate expires on 23 December 2031 by updating both hosts, the fingerprint in the script and the verification example together. The CI settings hide the password after creation. Losing access to it requires a new signing key.
+
 ## Publish for Linux x64
 
 The app uses managed .NET 10 to load provider assemblies at runtime. To build a self-contained release, run these commands on Linux x64 with the .NET 10 SDK.
@@ -80,4 +99,4 @@ Branch and merge request pipelines build the solution in Release mode, run the h
 
 Download the archive and checksum from the `linux-x64` job artifacts within one week. Follow the [Linux installation steps](../README.md#linux-x64) to verify and extract the archive.
 
-To publish a release, push a new tag matching `vMAJOR.MINOR.PATCH`, such as `v1.2.3`. Once the same checks pass, the `archlinux` job verifies the archive and repackages it for [Arch Linux](../README.md#arch-linux-x86_64). The `release` job verifies both checksums, uploads the archive, Arch package and their checksums to the GitLab package registry and links all four files on the project's Releases page. All jobs use a Linux x64 Docker runner tagged `docker`. The release job uses the built-in CI job token.
+To publish a release, push a new protected tag matching `vMAJOR.MINOR.PATCH`, such as `v1.2.3`. The `windows-x64` job builds the Windows executable and `sign-windows` signs it. The `archlinux` job verifies the Linux archive and repackages it for [Arch Linux](../README.md#arch-linux-x86_64). The `release` job verifies all three checksums, uploads the packages and checksums to the GitLab package registry and links all six files on the project's Releases page. All jobs use a Linux x64 Docker runner tagged `docker`. The release job uses the built-in CI job token.

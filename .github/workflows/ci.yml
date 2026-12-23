@@ -49,6 +49,23 @@ jobs:
           mkdir dist
           tar -czf dist/sc-trade-finder-linux-x64.tar.gz -C bin sc-trade-finder
           cp bin/windows/TradeFinder.exe dist/
+
+      - name: Install Windows signing tools
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: sudo apt-get update && sudo apt-get install -y osslsigncode
+
+      - name: Sign and verify Windows release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          WINDOWS_SIGNING_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
+        shell: bash
+        run: |
+          printf '%s' "$WINDOWS_SIGNING_PFX_BASE64" | base64 --decode |
+            bash packaging/windows/sign.sh bin/windows/TradeFinder.exe dist/TradeFinder.exe
+
+      - name: Calculate package checksums
+        run: |
           cd dist
           for file in TradeFinder.exe sc-trade-finder-linux-x64.tar.gz; do
             sha256sum "$file" > "$file.sha256"
