@@ -111,7 +111,7 @@ public class OverlayLayoutTests
         dialog.FindControl<ComboBox>("Widgets")!.SelectedIndex = 1;
         Assert.Equal("Right to left", order.SelectedItem);
         Assert.Equal(18, gap.Value);
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         avoid.IsChecked = false;
         Assert.False(options.IsEnabled);
         Assert.Equal(Canvas.GetLeft(location), Canvas.GetLeft(route));

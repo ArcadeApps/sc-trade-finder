@@ -42,10 +42,10 @@ public class OverlayTests
         var cargo = content.Widgets["cargo"];
         Assert.False(cargo.IsVisible);
         var planner = new Planner(new Settings { Cargo = 40, Budget = 500, UseLiveBalance = true });
-        content.Update(planner, "Demo");
+        content.Update(OverlaySummary.From(planner, "Demo"));
         Assert.Equal("Capacity: 40 SCU\nBudget: 500 aUEC", cargo.Text);
         planner.Detect(new(Name: "Area18", Balance: 700));
-        content.Update(planner, "Demo");
+        content.Update(OverlaySummary.From(planner, "Demo"));
 
         var settings = new OverlaySettings { Opacity = 65 };
         settings.Widgets["route"] = new(false, "TopLeft");
@@ -66,12 +66,12 @@ public class OverlayTests
     {
         var content = new OverlayContent(new OverlaySettings());
         var planner = new Planner(new Settings { FilterMode = "advanced", Origin = 1 });
-        content.Update(planner, "Demo");
+        content.Update(OverlaySummary.From(planner, "Demo"));
         Assert.Equal("Select a trade terminal to find a route.", content.Widgets["route"].Text);
         Assert.Equal("Waiting for Demo prices", content.Widgets["market"].Text);
 
         planner.SetMarket(SampleMarket.Create());
-        content.Update(planner, "Demo");
+        content.Update(OverlaySummary.From(planner, "Demo"));
         Assert.Contains("Gold", content.Widgets["route"].Text);
         Assert.Contains("TDD → Admin", content.Widgets["route"].Text);
         Assert.StartsWith("Demo synced", content.Widgets["market"].Text);

@@ -1,6 +1,6 @@
 namespace TradeFinder.Features.GameTelemetry;
 
-internal sealed class TelemetrySession
+internal sealed class TelemetrySession : IDisposable
 {
     private TelemetryMonitor? monitor;
     private CancellationTokenSource? connection;
@@ -8,6 +8,8 @@ internal sealed class TelemetrySession
 
     public bool Started => monitor != null;
     public TelemetrySnapshot? Latest => monitor?.Latest ?? failure;
+
+    public void Dispose() => Stop();
 
     public void Stop()
     {

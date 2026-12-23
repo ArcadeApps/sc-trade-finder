@@ -2,12 +2,10 @@ using Avalonia.Controls;
 using Avalonia.Automation;
 using Avalonia.VisualTree;
 using Avalonia.Headless.XUnit;
-using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using TradeFinder.Features.Preferences;
 using TradeFinder.Shared;
-using TradeFinder.Shell;
 using Xunit;
 
 namespace TradeFinder.Tests;
@@ -48,7 +46,7 @@ public class ShadcnThemeTests : IDisposable
 
     private static void Click(SettingsWindow dialog, string button)
     {
-        dialog.FindControl<Button>(button)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        dialog.FindControl<Button>(button)!.Command!.Execute(null);
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -57,12 +55,12 @@ public class ShadcnThemeTests : IDisposable
     {
         var storage = new Storage(temp.FullName);
         var settings = new Settings { Colors = { ["OverlayTitleColor"] = "#00FFFF" }, FontScales = { ["body"] = 110 } };
-        var window = new MainWindow(storage, (settings, SampleMarket.Create(), null));
+        var window = TestApp.CreateWindow(storage, (settings, SampleMarket.Create(), null));
         window.Show();
         using var client = new HttpClient(new Registry());
-        window.Plan.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Plan.FindControl<Button>("Setup")!.Command!.Execute(null);
         var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
-        dialog.ThemeClient = client;
+        dialog.ViewModel.Appearance.ThemeClient = client;
         var tabs = dialog.FindControl<TabControl>("Tabs")!;
         tabs.SelectedItem = dialog.FindControl<TabItem>("Experimental");
         Assert.True(dialog.FindControl<TabItem>("Experimental")!.IsVisible);
@@ -89,7 +87,7 @@ public class ShadcnThemeTests : IDisposable
         Assert.Equal(Color.Parse("#18181B"), ((ISolidColorBrush)card.Background!).Color);
         dialog.Close();
 
-        window.Plan.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Plan.FindControl<Button>("Setup")!.Command!.Execute(null);
         dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
         Click(dialog, "SaveButton");
         Assert.Equal("#18181B", storage.Load().Settings.Colors["CardBackgroundColor"]);
@@ -115,12 +113,12 @@ public class ShadcnThemeTests : IDisposable
     {
         var storage = new Storage(temp.FullName);
         var settings = new Settings { Colors = { ["OverlayBackgroundColor"] = "#000080" } };
-        var window = new MainWindow(storage, (settings, SampleMarket.Create(), null));
+        var window = TestApp.CreateWindow(storage, (settings, SampleMarket.Create(), null));
         window.Show();
         using var client = new HttpClient(new Registry());
-        window.Plan.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Plan.FindControl<Button>("Setup")!.Command!.Execute(null);
         var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
-        dialog.ThemeClient = client;
+        dialog.ViewModel.Appearance.ThemeClient = client;
         var tabs = dialog.FindControl<TabControl>("Tabs")!;
         tabs.SelectedItem = dialog.FindControl<TabItem>("Experimental");
         dialog.FindControl<TextBox>("ThemePreset")!.Text = Example;
@@ -163,7 +161,8 @@ public class ShadcnThemeTests : IDisposable
         var registry = new Registry();
         using var client = new HttpClient(registry);
         var settings = new Settings();
-        var dialog = new SettingsWindow(settings) { ThemeClient = client };
+        var dialog = new SettingsWindow(settings);
+        dialog.ViewModel.Appearance.ThemeClient = client;
         dialog.Show();
         dialog.FindControl<TextBox>("ThemePreset")!.Text = " b3vYglS8no ";
         dialog.FindControl<CheckBox>("IncludeOverlay")!.IsChecked = true;
@@ -174,7 +173,7 @@ public class ShadcnThemeTests : IDisposable
         Assert.Contains("unsupported", dialog.FindControl<TextBlock>("ThemeStatus")!.Text);
         Assert.True(dialog.FindControl<Button>("SaveButton")!.IsEnabled);
         var draft = new Settings();
-        dialog.ApplyTo(draft);
+        dialog.ViewModel.ApplyTo(draft);
         Assert.Equal("#9F2D00", draft.Colors["PrimaryColor"]);
         Assert.Equal("#FF6900", draft.Colors["OverlayTitleColor"]);
         Assert.Equal("#18181B", draft.Colors["OverlayBackgroundColor"]);

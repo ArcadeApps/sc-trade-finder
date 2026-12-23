@@ -1,6 +1,6 @@
 # Development
 
-Trade Finder uses C#, Avalonia UI and [ShadUI](https://github.com/accntech/shad-ui). With the .NET 10 SDK installed, build and test from the repository root.
+Trade Finder uses C#, Avalonia UI, ReactiveUI and [ShadUI](https://github.com/accntech/shad-ui). With the .NET 10 SDK installed, build and test from the repository root.
 
 ```sh
 dotnet build
@@ -34,7 +34,9 @@ Start in [Features](../src/TradeFinder/Features). Each folder holds the UI, logi
 | Overlay | [Overlay](../src/TradeFinder/Features/Overlay) | Widget rendering and native Windows, X11 and Wayland integration |
 | Settings | [Preferences](../src/TradeFinder/Features/Preferences) | Settings drafts, plugin configuration, font scaling and overlay placement preview |
 
-[Program and App](../src/TradeFinder) handle startup and the tray. The [main window](../src/TradeFinder/Shell/MainWindow.axaml.cs) connects the workflows. When a provider finishes a download, the market session publishes an update. The window passes the available markets to the planner, then refreshes the route panel and overlay. Features never call back into the shell directly.
+[Program](../src/TradeFinder/Program.cs) builds the .NET Generic Host and configures ReactiveUI for Avalonia. Storage, settings, the planner, market and telemetry sessions, and the main window and its view models live for the desktop session. Each settings dialog gets a fresh draft. The host starts before Avalonia and is stopped and disposed when the desktop lifetime ends. [App](../src/TradeFinder/App.axaml.cs) handles the tray and window lifetime.
+
+The [shell view model](../src/TradeFinder/Shell/MainWindowViewModel.cs) coordinates the workflows. For example, a market update changes the planner, which supplies the [route panel view model](../src/TradeFinder/Features/RoutePlanning/RoutePanelViewModel.cs) and overlay summary. Use compiled Avalonia bindings for state and ReactiveUI commands for actions. Keep platform operations such as window ownership, file pickers, pointer capture and control measurement in the views. The [headless tests](../tests/TestApp.cs) resolve windows from the same host registrations with temporary storage.
 
 Keep code that belongs to one workflow in its folder. [Shared](../src/TradeFinder/Shared) holds the settings and observation models, local storage, cache serialization and Electron migration. It has no dependency on the shell or features. The [plugin contract](../src/TradeFinder.Plugins) has its own assembly so external providers can use it without referencing Avalonia.
 

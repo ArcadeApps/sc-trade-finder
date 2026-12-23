@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using TradeFinder.Features.MarketSync;
 using TradeFinder.Shared;
 using Xunit;
@@ -23,6 +24,27 @@ public class MarketSessionTests : IDisposable
             await Task.Delay(Timeout.Infinite, token);
             return SampleMarket.Create();
         }
+    }
+
+    [Fact]
+    public async Task DisposingTheHostCancelsInFlightDownloads()
+    {
+        var plugin = new DelayedPlugin();
+        var storage = new Storage(temp.FullName);
+        storage.Save(new Settings { SourceId = plugin.Id });
+        Task refresh;
+        var token = TestContext.Current.CancellationToken;
+        using (var host = Program.CreateHost(storage))
+        {
+            await host.StartAsync(token);
+            host.Services.GetRequiredService<PluginCatalog>().Sources.Add(new(plugin));
+            refresh = host.Services.GetRequiredService<MarketSession>().RefreshAsync();
+            await plugin.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            await host.StopAsync(token);
+        }
+        await refresh.WaitAsync(TimeSpan.FromSeconds(5), token);
+        Assert.True(plugin.Cancellation.IsCancellationRequested);
+        Assert.Null(storage.LoadMarket(plugin.Id));
     }
 
     [Fact]

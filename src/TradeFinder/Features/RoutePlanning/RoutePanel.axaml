@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shad="clr-namespace:ShadUI;assembly=ShadUI" xmlns:local="using:TradeFinder.Features.RoutePlanning"
-             x:Class="TradeFinder.Features.RoutePlanning.RoutePanel">
+             x:DataType="local:RoutePanelViewModel" x:Class="TradeFinder.Features.RoutePlanning.RoutePanel">
   <StackPanel Spacing="18">
     <shad:Card>
       <StackPanel Spacing="16">
@@ -8,127 +8,153 @@
           <TextBlock Classes="heading" Text="Trade filters" VerticalAlignment="Center" />
           <Border Grid.Column="1" Background="{DynamicResource WindowBackgroundColor}" CornerRadius="9" Padding="4">
             <StackPanel Orientation="Horizontal" Spacing="3">
-              <Button x:Name="Simple" Classes="small" Content="Simple" />
-              <Button x:Name="Advanced" Classes="small" Content="Advanced" />
+              <Button x:Name="Simple" Classes.Ghost="{Binding !Simple}" Classes.Primary="{Binding Simple}"
+                Command="{Binding SimpleMode}" Classes="small" Content="Simple" />
+              <Button x:Name="Advanced" Classes.Ghost="{Binding Simple}" Classes.Primary="{Binding !Simple}"
+                Command="{Binding AdvancedMode}" Classes="small" Content="Advanced" />
             </StackPanel>
           </Border>
         </Grid>
-        <WrapPanel x:Name="Options">
-          <CheckBox x:Name="Automatic" Content="Follow telemetry" Margin="0,0,24,0" />
-          <CheckBox x:Name="BetweenTerminals" Content="Between two terminals" Margin="0,0,24,0" />
-          <CheckBox x:Name="BothDirections" Content="Compare both directions" />
-          <CheckBox x:Name="SameSystem" Content="Same system only" />
+        <WrapPanel x:Name="Options" IsVisible="{Binding !Simple}">
+          <CheckBox x:Name="Automatic" IsChecked="{Binding Automatic, Mode=TwoWay}" Content="Follow telemetry" Margin="0,0,24,0" />
+          <CheckBox x:Name="BetweenTerminals" IsChecked="{Binding BetweenTerminals, Mode=TwoWay}"
+            Content="Between two terminals" Margin="0,0,24,0" />
+          <CheckBox x:Name="BothDirections" IsVisible="{Binding ShowDestination}"
+            IsChecked="{Binding BothDirections, Mode=TwoWay}" Content="Compare both directions" />
+          <CheckBox x:Name="SameSystem" IsVisible="{Binding !ShowDestination}" IsChecked="{Binding SameSystem, Mode=TwoWay}"
+            Content="Same system only" />
         </WrapPanel>
-        <Grid x:Name="LocationRow" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12">
+        <Grid x:Name="LocationRow" IsVisible="{Binding !Simple}" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12">
           <StackPanel Spacing="7">
             <TextBlock Classes="label" Text="STAR SYSTEM" />
-            <ComboBox x:Name="Systems" PlaceholderText="Select system" />
+            <ComboBox x:Name="Systems" ItemsSource="{Binding Origin.Systems}"
+              SelectedItem="{Binding Origin.System, Mode=TwoWay}" IsEnabled="{Binding Origin.CanSelectSystem}"
+              PlaceholderText="Select system" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="7">
             <TextBlock Classes="label" Text="ORBIT" />
-            <ComboBox x:Name="Orbits" PlaceholderText="Select orbit" />
+            <ComboBox x:Name="Orbits" ItemsSource="{Binding Origin.Orbits}" SelectedItem="{Binding Origin.Orbit, Mode=TwoWay}"
+              IsEnabled="{Binding Origin.CanSelectOrbit}" PlaceholderText="Select orbit" />
           </StackPanel>
           <StackPanel Grid.Column="2" Spacing="7">
-            <TextBlock x:Name="OriginLabel" Classes="label" Text="BUY TERMINAL" />
-            <ComboBox x:Name="Terminals" PlaceholderText="Select terminal" />
+            <TextBlock x:Name="OriginLabel" Text="{Binding OriginLabel}" Classes="label" />
+            <ComboBox x:Name="Terminals" ItemsSource="{Binding Origin.Terminals}"
+              SelectedItem="{Binding Origin.Terminal, Mode=TwoWay}" IsEnabled="{Binding Origin.CanSelectTerminal}"
+              PlaceholderText="Select terminal" />
           </StackPanel>
         </Grid>
-        <Grid x:Name="DestinationRow" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12">
+        <Grid x:Name="DestinationRow" IsVisible="{Binding ShowDestination}" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12">
           <StackPanel Spacing="7">
             <TextBlock Classes="label" Text="STAR SYSTEM" />
-            <ComboBox x:Name="DestinationSystems" PlaceholderText="Select system" />
+            <ComboBox x:Name="DestinationSystems" ItemsSource="{Binding Destination.Systems}"
+              SelectedItem="{Binding Destination.System, Mode=TwoWay}" IsEnabled="{Binding Destination.CanSelectSystem}"
+              PlaceholderText="Select system" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="7">
             <TextBlock Classes="label" Text="ORBIT" />
-            <ComboBox x:Name="DestinationOrbits" PlaceholderText="Select orbit" />
+            <ComboBox x:Name="DestinationOrbits" ItemsSource="{Binding Destination.Orbits}"
+              SelectedItem="{Binding Destination.Orbit, Mode=TwoWay}" IsEnabled="{Binding Destination.CanSelectOrbit}"
+              PlaceholderText="Select orbit" />
           </StackPanel>
           <StackPanel Grid.Column="2" Spacing="7">
-            <TextBlock x:Name="DestinationLabel" Classes="label" Text="SELL TERMINAL" />
-            <ComboBox x:Name="DestinationTerminals" PlaceholderText="Select terminal" />
+            <TextBlock x:Name="DestinationLabel" Text="{Binding DestinationLabel}" Classes="label" />
+            <ComboBox x:Name="DestinationTerminals" ItemsSource="{Binding Destination.Terminals}"
+              SelectedItem="{Binding Destination.Terminal, Mode=TwoWay}" IsEnabled="{Binding Destination.CanSelectTerminal}"
+              PlaceholderText="Select terminal" />
           </StackPanel>
         </Grid>
-        <Grid x:Name="ShipRow" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12"
-              RowDefinitions="Auto,Auto" RowSpacing="7" IsVisible="False">
-          <TextBlock x:Name="ShipLabel" Grid.ColumnSpan="2" Classes="label" />
+        <Grid x:Name="ShipRow" IsVisible="{Binding HasShip}" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12"
+              RowDefinitions="Auto,Auto" RowSpacing="7">
+          <TextBlock x:Name="ShipLabel" Text="{Binding ShipLabel}" Grid.ColumnSpan="2" Classes="label" />
           <DockPanel Grid.Row="1" Grid.ColumnSpan="2">
-            <Button x:Name="ResetCargo" DockPanel.Dock="Right" Classes="Outline small" Margin="12,0,0,0" VerticalAlignment="Center" />
-            <TextBlock x:Name="ShipName" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button x:Name="ResetCargo" Command="{Binding ResetCargo}" Content="{Binding ResetLabel}"
+              IsVisible="{Binding CanResetCargo}" DockPanel.Dock="Right" Classes="Outline small" Margin="12,0,0,0"
+              VerticalAlignment="Center" />
+            <TextBlock x:Name="ShipName" Text="{Binding ShipName}" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center" />
           </DockPanel>
-          <TextBlock x:Name="ModuleLabel" Grid.Column="2" Classes="label" Text="INSTALLED MODULE" TextWrapping="Wrap" />
-          <ComboBox x:Name="ShipModule" Grid.Row="1" Grid.Column="2"
+          <TextBlock x:Name="ModuleLabel" IsVisible="{Binding HasModules}" Grid.Column="2" Classes="label"
+            Text="INSTALLED MODULE" TextWrapping="Wrap" />
+          <ComboBox x:Name="ShipModule" ItemsSource="{Binding Modules}" SelectedItem="{Binding Module, Mode=TwoWay}"
+            IsVisible="{Binding HasModules}" Grid.Row="1" Grid.Column="2"
                     AutomationProperties.Name="Installed module" PlaceholderText="Select installed module" />
         </Grid>
         <Grid x:Name="Values" ColumnDefinitions="*,*,1.5*" ColumnSpacing="12">
-          <StackPanel x:Name="Detected" Spacing="8" VerticalAlignment="Center">
+          <StackPanel x:Name="Detected" IsVisible="{Binding Simple}" Spacing="8" VerticalAlignment="Center">
             <TextBlock Classes="label" Text="AUTOMATIC LOCATION" />
-            <TextBlock x:Name="DetectedName" TextWrapping="Wrap" FontWeight="Medium" />
+            <TextBlock x:Name="DetectedName" Text="{Binding DetectedName}" TextWrapping="Wrap" FontWeight="Medium" />
           </StackPanel>
-          <StackPanel x:Name="CargoField" Grid.Column="1" Spacing="7" VerticalAlignment="Bottom">
+          <StackPanel x:Name="CargoField" Grid.Column="{Binding CargoColumn}" Spacing="7" VerticalAlignment="Bottom">
             <TextBlock Classes="label" Text="CARGO  ·  SCU" TextWrapping="Wrap" />
-            <NumericUpDown x:Name="Cargo" Minimum="0" Maximum="100000" FormatString="N0" />
+            <NumericUpDown x:Name="Cargo" Value="{Binding Cargo, Mode=TwoWay}" Minimum="0" Maximum="100000" FormatString="N0" />
           </StackPanel>
-          <StackPanel x:Name="BudgetField" Grid.Column="2" Spacing="7" VerticalAlignment="Bottom">
-            <TextBlock x:Name="BudgetLabel" Classes="label" Text="BUDGET  ·  aUEC" TextWrapping="Wrap" />
-            <NumericUpDown x:Name="Budget" Minimum="0" Maximum="9223372036854775807" Increment="1000" FormatString="N0" />
+          <StackPanel x:Name="BudgetField" Grid.Column="{Binding BudgetColumn}" Spacing="7" VerticalAlignment="Bottom">
+            <TextBlock x:Name="BudgetLabel" Text="{Binding BudgetLabel}" Classes="label" TextWrapping="Wrap" />
+            <NumericUpDown x:Name="Budget" IsEnabled="{Binding !LiveBudget}" Value="{Binding Budget, Mode=TwoWay}" Minimum="0"
+              Maximum="9223372036854775807" Increment="1000" FormatString="N0" />
           </StackPanel>
-          <StackPanel Grid.Column="2" x:Name="RoiField" Spacing="7" VerticalAlignment="Bottom">
+          <StackPanel Grid.Column="2" x:Name="RoiField" IsVisible="{Binding !Simple}" Spacing="7" VerticalAlignment="Bottom">
             <TextBlock Classes="label" Text="MIN. ROI  ·  %" TextWrapping="Wrap" />
-            <NumericUpDown x:Name="Roi" Minimum="0" Maximum="1000000" Increment="0.1" FormatString="0.##" />
+            <NumericUpDown x:Name="Roi" Value="{Binding Roi, Mode=TwoWay}" Minimum="0" Maximum="1000000" Increment="0.1" FormatString="0.##" />
           </StackPanel>
         </Grid>
       </StackPanel>
     </shad:Card>
-    <shad:Card x:Name="EmptyCard" Padding="28" Background="{DynamicResource EmptyCardColor}" BorderBrush="{DynamicResource EmptyBorderColor}">
+    <shad:Card x:Name="EmptyCard" IsVisible="{Binding !!Empty}" Padding="28" Background="{DynamicResource EmptyCardColor}"
+      BorderBrush="{DynamicResource EmptyBorderColor}">
       <StackPanel Spacing="12" HorizontalAlignment="Center">
-        <TextBlock x:Name="EmptyTitle" Classes="heading" HorizontalAlignment="Center" TextWrapping="Wrap" />
-        <TextBlock x:Name="EmptyHint" Classes="detail" TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="490" />
+        <TextBlock x:Name="EmptyTitle" Text="{Binding Empty.Title}" Classes="heading" HorizontalAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock x:Name="EmptyHint" Text="{Binding Empty.Hint}" Classes="detail" TextAlignment="Center"
+          HorizontalAlignment="Center" MaxWidth="490" />
         <WrapPanel HorizontalAlignment="Center" ItemSpacing="8">
-          <Button x:Name="Setup" Classes="Primary" Content="Set up telemetry" />
-          <Button x:Name="Manual" Classes="Outline" Content="Select manually" />
+          <Button x:Name="Setup" IsVisible="{Binding Empty.Setup, FallbackValue=False}" Command="{Binding Setup}"
+            Classes="Primary" Content="Set up telemetry" />
+          <Button x:Name="Manual" IsVisible="{Binding Empty.Manual, FallbackValue=False}" Command="{Binding SelectManually}"
+            Classes="Outline" Content="Select manually" />
         </WrapPanel>
       </StackPanel>
     </shad:Card>
-    <shad:Card x:Name="Recommendation" BorderBrush="{DynamicResource RecommendationBorderColor}" Background="{DynamicResource RecommendationColor}" Padding="22">
+    <shad:Card x:Name="Recommendation" IsVisible="{Binding !!Trade}" BorderBrush="{DynamicResource RecommendationBorderColor}"
+      Background="{DynamicResource RecommendationColor}" Padding="22">
       <StackPanel Spacing="18">
         <Grid x:Name="Summary" RowDefinitions="Auto,Auto" ColumnDefinitions="1.6*,*" ColumnSpacing="24">
           <StackPanel x:Name="Journey" Spacing="10">
-            <TextBlock x:Name="Rank" Classes="label" Foreground="{StaticResource Accent}" />
-            <TextBlock x:Name="Commodity" Classes="heading" TextWrapping="Wrap" />
-            <TextBlock x:Name="Source" Classes="detail" />
+            <TextBlock x:Name="Rank" Text="{Binding Trade.Rank}" Classes="label" Foreground="{StaticResource Accent}" />
+            <TextBlock x:Name="Commodity" Text="{Binding Trade.Route.Commodity}" Classes="heading" TextWrapping="Wrap" />
+            <TextBlock x:Name="Source" Text="{Binding Trade.Source}" Classes="detail" />
             <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10" Margin="0,6,0,0">
               <StackPanel Spacing="5">
                 <TextBlock Classes="label" Text="BUY AT" />
-                <TextBlock x:Name="BuyAt" TextWrapping="Wrap" FontWeight="SemiBold" />
-                <TextBlock x:Name="BuyPrice" Classes="detail" />
+                <TextBlock x:Name="BuyAt" Text="{Binding Trade.Route.Origin.Name}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                <TextBlock x:Name="BuyPrice" Text="{Binding Trade.BuyPrice}" Classes="detail" />
               </StackPanel>
               <Path Grid.Column="1" VerticalAlignment="Center" Data="M0,6 H18 M12,0 L18,6 L12,12"
                     Stroke="{StaticResource Accent}" StrokeThickness="1.6" />
               <StackPanel Grid.Column="2" Spacing="5">
                 <TextBlock Classes="label" Text="SELL AT" />
-                <TextBlock x:Name="SellAt" TextWrapping="Wrap" FontWeight="SemiBold" />
-                <TextBlock x:Name="SellPrice" Classes="detail" />
+                <TextBlock x:Name="SellAt" Text="{Binding Trade.Route.Destination.Name}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                <TextBlock x:Name="SellPrice" Text="{Binding Trade.SellPrice}" Classes="detail" />
               </StackPanel>
             </Grid>
           </StackPanel>
           <Border x:Name="ProfitPanel" Grid.Column="1" CornerRadius="10" Padding="18,14" Background="{DynamicResource ProfitPanelColor}">
             <StackPanel Spacing="6">
               <TextBlock Classes="label" Text="EST. PROFIT  ·  aUEC" TextWrapping="Wrap" />
-              <TextBlock x:Name="Profit" FontSize="{DynamicResource ProfitSize}" FontWeight="Bold"
+              <TextBlock x:Name="Profit" Text="{Binding Trade.Route.Earnings}" FontSize="{DynamicResource ProfitSize}" FontWeight="Bold"
                          Foreground="{StaticResource Gain}" TextWrapping="Wrap" />
-              <TextBlock x:Name="MarginValue" Foreground="{StaticResource Gain}" />
-              <TextBlock x:Name="Cost" Classes="detail" Margin="0,4,0,0" />
-              <TextBlock x:Name="Revenue" Classes="detail" />
+              <TextBlock x:Name="MarginValue" Text="{Binding Trade.Route.Return}" Foreground="{StaticResource Gain}" />
+              <TextBlock x:Name="Cost" Text="{Binding Trade.Cost}" Classes="detail" Margin="0,4,0,0" />
+              <TextBlock x:Name="Revenue" Text="{Binding Trade.Revenue}" Classes="detail" />
             </StackPanel>
           </Border>
         </Grid>
-        <TextBlock x:Name="Reports" Classes="detail" />
+        <TextBlock x:Name="Reports" Text="{Binding Trade.Reports}" Classes="detail" />
       </StackPanel>
     </shad:Card>
     <Grid ColumnDefinitions="*,Auto">
-      <TextBlock x:Name="Count" Classes="heading" TextWrapping="Wrap" />
+      <TextBlock x:Name="Count" Text="{Binding Count}" Classes="heading" TextWrapping="Wrap" />
       <TextBlock Grid.Column="1" Classes="detail" x:Name="TableHint" Text="Ranked by total profit" VerticalAlignment="Center" />
     </Grid>
-    <shad:Card Padding="0" x:Name="Table">
+    <shad:Card Padding="0" x:Name="Table" IsVisible="{Binding HasRoutes}">
       <StackPanel>
         <Grid ColumnDefinitions="2.2*,1.2*,0.8*,1*" Margin="16,14">
           <TextBlock Classes="label" Text="COMMODITY / ROUTE" TextWrapping="Wrap" />
@@ -136,14 +162,16 @@
           <TextBlock Grid.Column="2" Classes="label" Text="CARGO" TextWrapping="Wrap" />
           <TextBlock Grid.Column="3" Classes="label" HorizontalAlignment="Right" Text="PROFIT ↓" TextWrapping="Wrap" />
         </Grid>
-        <ListBox x:Name="RouteList" AutoScrollToSelectedItem="False" Background="Transparent" BorderThickness="0" Padding="0">
+        <ListBox x:Name="RouteList" ItemsSource="{Binding Results}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+          AutoScrollToSelectedItem="False" Background="Transparent" BorderThickness="0" Padding="0">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="local:Route">
               <Grid ColumnDefinitions="2.2*,1.2*,0.8*,1*">
                 <StackPanel Spacing="4" Margin="0,0,8,0">
                   <TextBlock Text="{Binding Commodity}" FontWeight="SemiBold" TextWrapping="Wrap" />
                   <TextBlock Classes="detail" Text="{Binding DestinationLabel}" />
-                  <TextBlock Classes="label" IsVisible="{Binding Local}" Text="YOUR PRICE" TextWrapping="Wrap" Foreground="{StaticResource Accent}" />
+                  <TextBlock Classes="label" IsVisible="{Binding Local}" Text="YOUR PRICE" TextWrapping="Wrap"
+                    Foreground="{StaticResource Accent}" />
                 </StackPanel>
                 <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Prices}" TextWrapping="Wrap" />
                 <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Volume}" TextWrapping="Wrap" />

@@ -10,8 +10,8 @@ namespace TradeFinder.Features.Preferences;
 public partial class SettingsWindow
 {
     private readonly string[] keys = OverlayContent.Labels.Keys.ToArray();
-    private readonly Dictionary<string, Size> tileSizes = [];
-    private readonly OverlaySettings draft;
+    private Dictionary<string, Size> tileSizes => model.Placement.TileSizes;
+    private OverlaySettings draft => model.Overlay;
     private bool updating;
     private string Key => keys[Widgets.SelectedIndex];
     private record Display(string Id, string Name, Size Size)
@@ -28,10 +28,6 @@ public partial class SettingsWindow
 
     private void InitializeOverlay()
     {
-        Enabled.IsChecked = draft.Enabled;
-        PassThrough.IsChecked = draft.ClickThrough;
-        Alpha.Value = (decimal)draft.Opacity;
-        AvoidOverlap.IsChecked = draft.AvoidOverlap;
         StackOptions.IsEnabled = draft.AvoidOverlap;
         AvoidOverlap.IsCheckedChanged += (_, _) =>
         {
@@ -48,7 +44,11 @@ public partial class SettingsWindow
         LoadDisplays(draft.DisplayId);
         Screens.Changed += OnScreensChanged;
         Closed += (_, _) => Screens.Changed -= OnScreensChanged;
-        Monitor.SelectionChanged += (_, _) => ShowPlacement();
+        Monitor.SelectionChanged += (_, _) =>
+        {
+            if (Monitor.SelectedItem is Display display) draft.DisplayId = display.Id;
+            ShowPlacement();
+        };
         Widgets.SelectionChanged += (_, _) => ShowPlacement();
         Anchor.SelectionChanged += (_, _) => ChangeAnchor();
         OffsetX.ValueChanged += (_, _) => Edit(OffsetX);
@@ -164,48 +164,23 @@ public partial class SettingsWindow
     private void EditMargin(NumericUpDown margin)
     {
         if (updating || margin.Value is not decimal value) return;
-        var widget = draft.Widgets[Key];
-        if (widget.Anchor != Widget.Free) return;
-        var edge = new FreeMargin((double)value, margin == RightMargin || margin == BottomMargin);
-        draft.Widgets[Key] = margin == LeftMargin || margin == RightMargin
-            ? widget with { X = null, Horizontal = edge, AllowOverlap = false }
-            : widget with { Y = null, Vertical = edge, AllowOverlap = false };
-        draft.PlaceLast(Key);
+        model.Placement.SetMargin(Key, margin == LeftMargin || margin == RightMargin,
+            new FreeMargin((double)value, margin == RightMargin || margin == BottomMargin));
         ShowPlacement();
     }
 
     private void ChangeAnchor()
     {
         if (updating || Anchor.SelectedItem is not string anchor || Monitor.SelectedItem is not Display display) return;
-        var widget = draft.Widgets[Key];
-        if (anchor == Widget.Free)
-        {
-            var tile = Preview.Children[Widgets.SelectedIndex];
-            var point = new Point(Canvas.GetLeft(tile), Canvas.GetTop(tile));
-            draft.Widgets[Key] = widget.MoveTo(point, display.Size, tileSizes[Key]);
-            draft.PlaceLast(Key);
-        }
-        else draft.Widgets[Key] = (widget with { Anchor = anchor }).Normalize(anchor);
+        var tile = Preview.Children[Widgets.SelectedIndex];
+        model.Placement.SetAnchor(Key, anchor, new Point(Canvas.GetLeft(tile), Canvas.GetTop(tile)), display.Size);
         ShowPlacement();
     }
 
     private void Edit(NumericUpDown input)
     {
         if (updating || input.Value is not decimal value) return;
-        var widget = draft.Widgets[Key];
-        if (widget.Anchor == Widget.Free)
-        {
-            draft.PlaceLast(Key);
-            draft.Widgets[Key] = input == OffsetX
-                ? widget with { X = (double)value, Horizontal = null, AllowOverlap = false }
-                : widget with { Y = (double)value, Vertical = null, AllowOverlap = false };
-        }
-        else
-        {
-            draft.Widgets[Key] = input == OffsetX
-                ? widget with { MarginX = (double)value }
-                : widget with { MarginY = (double)value };
-        }
+        model.Placement.SetOffset(Key, input == OffsetX, (double)value);
         updating = true;
         ShowCoordinates(draft.Widgets[Key]);
         updating = false;
@@ -232,13 +207,12 @@ public partial class SettingsWindow
         if (!drag.Moving) draft.PlaceLast(Key);
         drag.Moving = true;
         var widget = draft.Widgets[Key];
-        var moved = widget.MoveTo(e.GetPosition(Preview) - drag.Grab, display.Size, tileSizes[Key]);
-        draft.Widgets[Key] = moved;
+        model.Placement.Move(Key, e.GetPosition(Preview) - drag.Grab, display.Size);
         if (widget.Anchor != Widget.Free) ShowPlacement();
         else
         {
             updating = true;
-            ShowCoordinates(moved);
+            ShowCoordinates(draft.Widgets[Key]);
             updating = false;
             Draw();
         }
@@ -250,20 +224,10 @@ public partial class SettingsWindow
         if (drag?.Pointer != e.Pointer) return;
         if (drag.Moving && drag.Id == Key && draft.AvoidOverlap && Monitor.SelectedItem is Display display)
         {
-            var id = drag.Id;
-            var widget = draft.Widgets[id];
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-                draft.Widgets[id] = widget with { AllowOverlap = true };
-            else if (widget.Enabled)
-            {
-                // Commit the preview's snap. Shorter live text could otherwise make
-                // a different side of the obstacle closer to the raw drop point.
-                var placed = OverlayLayout.Arrange(draft, display.Size, tileSizes);
-                draft.Widgets[id] = widget.MoveTo(placed[id].Position, display.Size, tileSizes[id]);
-                updating = true;
-                ShowCoordinates(draft.Widgets[id]);
-                updating = false;
-            }
+            model.Placement.Drop(Key, display.Size, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            updating = true;
+            ShowCoordinates(draft.Widgets[Key]);
+            updating = false;
         }
         e.Pointer.Capture(null);
     }
@@ -276,8 +240,11 @@ public partial class SettingsWindow
         Preview.Width = display.Size.Width;
         Preview.Height = display.Size.Height;
         var moving = drag is { Moving: true } ? drag.Id : null;
-        var placed = OverlayLayout.Arrange(draft, display.Size, tileSizes, moving);
-        var conflicts = ShowConflicts(placed, moving);
+        var (placed, conflicts) = model.Placement.Arrange(display.Size, moving);
+        OverlapWarning.IsVisible = conflicts.Count > 0;
+        OverlapWarning.Text = moving != null && conflicts.Contains(moving)
+            ? "Release to find the nearest free space, or hold Shift to overlap."
+            : "Widgets overlap. Adjust the highlighted widgets’ margins or positions.";
         foreach (var tile in Preview.Children.OfType<Border>())
         {
             var id = (string)tile.Tag!;
@@ -294,26 +261,5 @@ public partial class SettingsWindow
             Canvas.SetLeft(tile, point.X);
             Canvas.SetTop(tile, point.Y);
         }
-    }
-
-    private HashSet<string> ShowConflicts(Dictionary<string, Rect> placed, string? moving)
-    {
-        var conflicts = new HashSet<string>();
-        if (draft.AvoidOverlap)
-        {
-            foreach (var (id, rect) in placed)
-            foreach (var (other, bounds) in placed)
-            {
-                if (id == other || !rect.Intersects(bounds)) continue;
-                if (id != moving && other != moving &&
-                    (draft.Widgets[id].AllowOverlap || draft.Widgets[other].AllowOverlap)) continue;
-                conflicts.Add(id);
-            }
-        }
-        OverlapWarning.IsVisible = conflicts.Count > 0;
-        OverlapWarning.Text = moving != null && conflicts.Contains(moving)
-            ? "Release to find the nearest free space, or hold Shift to overlap."
-            : "Widgets overlap. Adjust the highlighted widgets’ margins or positions.";
-        return conflicts;
     }
 }

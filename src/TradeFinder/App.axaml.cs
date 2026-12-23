@@ -11,12 +11,21 @@ namespace TradeFinder;
 
 public partial class App : Application
 {
-    internal Func<MainWindow> CreateWindow { get; init; } = () => new MainWindow();
+    private readonly Func<MainWindow>? createWindow;
+    private readonly CancellationToken stopping;
+
+    public App() { }
+
+    internal App(Func<MainWindow> createWindow, CancellationToken stopping)
+    {
+        this.createWindow = createWindow;
+        this.stopping = stopping;
+    }
 
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        SettingsWindow.ApplyColors([]);
+        AppearanceResources.ApplyColors([]);
     }
 
     // A session bus can exist without a desktop panel to receive the tray icon.
@@ -39,10 +48,10 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && createWindow != null)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var window = CreateWindow();
+            var window = createWindow();
             var show = new NativeMenuItem("Show main window");
             var quit = new NativeMenuItem("Quit SC Trade Finder");
             var toggle = new NativeMenuItem("Toggle overlay");
@@ -74,7 +83,15 @@ public partial class App : Application
                 window.Stop();
                 tray.Dispose();
             }
-            quit.Click += (_, _) => { Stop(); desktop.Shutdown(); };
+            void Quit()
+            {
+                if (quitting) return;
+                Stop();
+                desktop.Shutdown();
+            }
+            var registration = stopping.Register(() => Dispatcher.UIThread.Post(Quit));
+            desktop.Exit += (_, _) => registration.Dispose();
+            quit.Click += (_, _) => Quit();
             desktop.ShutdownRequested += (_, _) => Stop();
             window.Closing += (_, e) =>
             {
@@ -82,14 +99,10 @@ public partial class App : Application
                 e.Cancel = true;
                 window.Hide();
             };
-            window.Closed += (_, _) =>
-            {
-                if (quitting) return;
-                Stop();
-                desktop.Shutdown();
-            };
+            window.Closed += (_, _) => Quit();
             Dispatcher.UIThread.Post(async () =>
             {
+                if (quitting) return;
                 desktop.MainWindow = window;
                 window.Start();
                 input.IsEnabled = !window.Overlay.NativeWayland;
