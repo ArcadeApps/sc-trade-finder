@@ -28,7 +28,7 @@ The manual picker combines terminals only when their system, orbit, moon and ter
 
 ## Review prices
 
-Once a market loads, open **Import screenshot** to correct a price on your device. If you've loaded several markets, choose which provider to correct. Click **+ Add price** to enter a price without Tesseract.
+Once a market loads, open **Import screenshot** to correct a price on your device. If you've loaded several markets, choose which provider to correct. Click **Add price** to enter a price without Tesseract.
 
 ### Scan a screenshot
 

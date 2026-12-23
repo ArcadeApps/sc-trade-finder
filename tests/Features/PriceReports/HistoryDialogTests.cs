@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using TradeFinder.Features.MarketSync;
 using TradeFinder.Features.PriceReports;
@@ -21,11 +20,12 @@ public class HistoryDialogTests
         var storage = new Storage(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));
         var markets = new MarketSession(storage, settings, SampleMarket.Create());
         var changes = 0;
-        var dialog = new HistoryDialog(settings, markets, () => changes++);
+        var dialog = new HistoryDialog(new HistoryViewModel(settings, markets, () => changes++));
         dialog.Show();
         var buttons = dialog.GetLogicalDescendants().OfType<Button>().Where(b => Equals(b.Content, "Remove"));
         Assert.Equal(2, buttons.Count());
-        buttons.First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var remove = buttons.First();
+        remove.Command!.Execute(remove.CommandParameter);
         Assert.Equal(1, changes);
         Assert.Empty(settings.Reports("offline"));
         Assert.Single(settings.Observations);

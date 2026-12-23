@@ -50,6 +50,10 @@
       <Setter Property="Height" Value="NaN" />
       <Setter Property="MinHeight" Value="34" />
     </Style>
+    <!-- Leave space between the Lucide glyph and label inside ShadUI's 24px icon slot. -->
+    <Style Selector="Button /template/ ContentPresenter#Icon">
+      <Setter Property="Margin" Value="0,0,7,0" />
+    </Style>
     <Style Selector="Button.small">
       <Setter Property="Padding" Value="12,5" />
       <Setter Property="MinHeight" Value="30" />

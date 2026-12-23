@@ -26,9 +26,9 @@ public class SettingsWindowTests : IDisposable
     {
         var storage = new Storage(temp.FullName);
         var settings = new Settings();
-        var window = new MainWindow(storage, (settings, SampleMarket.Create(), null));
+        var window = TestApp.CreateWindow(storage, (settings, SampleMarket.Create(), null));
         window.Show();
-        window.Plan.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Plan.FindControl<Button>("Setup")!.Command!.Execute(null);
         var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
         var tabs = dialog.FindControl<TabControl>("Tabs")!;
         tabs.SelectedIndex = 2;
@@ -38,7 +38,7 @@ public class SettingsWindowTests : IDisposable
         var margin = dialog.FindControl<NumericUpDown>("OffsetX")!;
         var saved = dialog.FindControl<TextBlock>("Saved")!;
         var error = dialog.FindControl<TextBlock>("Error")!;
-        void Save() => dialog.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Save() => dialog.FindControl<Button>("SaveButton")!.Command!.Execute(null);
 
         enabled.IsChecked = false;
         margin.Value = 78;
@@ -78,22 +78,22 @@ public class SettingsWindowTests : IDisposable
     public void FailedWriteCanBeRetriedWithoutClosingSettings()
     {
         var storage = new Storage(temp.FullName);
-        var window = new MainWindow(storage, (new Settings(), SampleMarket.Create(), null));
+        var window = TestApp.CreateWindow(storage, (new Settings(), SampleMarket.Create(), null));
         window.Show();
-        window.Plan.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Plan.FindControl<Button>("Setup")!.Command!.Execute(null);
         var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
         var save = dialog.FindControl<Button>("SaveButton")!;
         var saved = dialog.FindControl<TextBlock>("Saved")!;
         var error = dialog.FindControl<TextBlock>("Error")!;
         var blocked = Directory.CreateDirectory(Path.Combine(temp.FullName, "companion.json"));
         dialog.FindControl<CheckBox>("Enabled")!.IsChecked = false;
-        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        save.Command!.Execute(null);
         Assert.False(window.Overlay.ShouldShow);
         Assert.False(saved.IsVisible);
         Assert.Contains("session only", error.Text);
 
         blocked.Delete();
-        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        save.Command!.Execute(null);
         Assert.True(saved.IsVisible);
         Assert.True(string.IsNullOrEmpty(error.Text));
         Assert.False(storage.Load().Settings.Overlay.Enabled);
@@ -110,7 +110,7 @@ public class SettingsWindowTests : IDisposable
         dialog.Show();
         dialog.FindControl<NumericUpDown>("OffsetX")!.Value = 80;
         Assert.Equal(24, s.Overlay.Widgets["route"].MarginX);
-        dialog.ApplyTo(s);
+        dialog.ViewModel.ApplyTo(s);
         Assert.Equal(80, s.Overlay.Widgets["route"].MarginX);
         dialog.Close();
     }
@@ -152,7 +152,7 @@ public class SettingsWindowTests : IDisposable
         Assert.Equal(100, x.Value);
         Assert.Equal(0, y.Value);
         Assert.Equal("BottomLeft", settings.Overlay.Widgets["location"].Anchor);
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         dialog.Close();
         storage.Save(settings);
         var widgets = storage.Load().Settings.Overlay.Widgets;
@@ -189,7 +189,7 @@ public class SettingsWindowTests : IDisposable
             else Assert.Equal(Canvas.GetTop(route) + route.Height + 8, Canvas.GetTop(location));
             dialog.UpdateLayout();
         }
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         dialog.Close();
         storage.Save(settings);
         var saved = storage.Load().Settings.Overlay;
@@ -220,7 +220,7 @@ public class SettingsWindowTests : IDisposable
         Assert.Equal(snapped, Canvas.GetLeft(location), 3);
         var percent = dialog.FindControl<NumericUpDown>("OffsetX")!.Value;
         dialog.FindControl<ComboBox>("Widgets")!.SelectedIndex = 0;
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         dialog.Close();
 
         storage.Save(settings);
@@ -245,7 +245,7 @@ public class SettingsWindowTests : IDisposable
         dialog.FindControl<CheckBox>("AvoidOverlap")!.IsChecked = false;
         Assert.False(warning.IsVisible);
         Assert.True(settings.Overlay.AvoidOverlap);
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         Assert.False(settings.Overlay.AvoidOverlap);
         Assert.Equal(-800, settings.Overlay.Widgets["location"].MarginX);
         dialog.Close();
@@ -282,7 +282,7 @@ public class SettingsWindowTests : IDisposable
         Assert.Equal(top.Maximum - 37, top.Value);
         Assert.Equal(100 * (right.Maximum - 28) / right.Maximum,
             dialog.FindControl<NumericUpDown>("OffsetX")!.Value!.Value, 6);
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         dialog.Close();
         storage.Save(settings);
 
@@ -296,7 +296,7 @@ public class SettingsWindowTests : IDisposable
         Assert.Equal(28, reopened.FindControl<NumericUpDown>("RightMargin")!.Value);
         Assert.Equal(37, reopened.FindControl<NumericUpDown>("BottomMargin")!.Value);
         reopened.FindControl<NumericUpDown>("OffsetX")!.Value = 50;
-        reopened.ApplyTo(saved);
+        reopened.ViewModel.ApplyTo(saved);
         reopened.Close();
         widget = saved.Overlay.Widgets["route"];
         Assert.Equal(new Point(486, 620), widget.Position(new(1280, 720), new(308, 63)));
@@ -319,13 +319,13 @@ public class SettingsWindowTests : IDisposable
         Assert.Equal(100, y.Maximum);
         x.Value = 15.75m;
         y.Value = 70;
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         Assert.Equal(new Widget(false, Widget.Free, -120, 200) { X = 15.75, Y = 70 },
             settings.Overlay.Widgets["cargo"]);
         anchor.SelectedItem = "Center";
         Assert.Equal(-120, x.Value);
         Assert.Equal(200, y.Value);
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         Assert.Equal(new Widget(false, "Center", -120, 200), settings.Overlay.Widgets["cargo"]);
         dialog.Close();
     }
@@ -342,7 +342,7 @@ public class SettingsWindowTests : IDisposable
         dialog.FindControl<TextBox>("Passphrase")!.Text = "session-only";
         dialog.FindControl<CheckBox>("LiveBalance")!.IsChecked = true;
         Assert.Empty(settings.SessionPassphrase);
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         dialog.Close();
         Assert.Equal("session-only", settings.SessionPassphrase);
         storage.Save(settings);
@@ -367,7 +367,7 @@ public class SettingsWindowTests : IDisposable
         Assert.False(wayland.IsChecked);
         wayland.IsChecked = true;
         Assert.False(settings.ExperimentalWayland);
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         storage.Save(settings);
         dialog.Close();
 
@@ -379,7 +379,7 @@ public class SettingsWindowTests : IDisposable
         wayland = native.FindControl<CheckBox>("Wayland")!;
         Assert.True(wayland.IsChecked);
         wayland.IsChecked = false;
-        native.ApplyTo(saved);
+        native.ViewModel.ApplyTo(saved);
         native.Close();
         Assert.False(saved.ExperimentalWayland);
         Assert.False(saved.Overlay.ClickThrough);
@@ -387,7 +387,7 @@ public class SettingsWindowTests : IDisposable
 
     private static SettingsWindow OpenAppearance(MainWindow window)
     {
-        window.Plan.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Plan.FindControl<Button>("Setup")!.Command!.Execute(null);
         var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
         dialog.FindControl<TabControl>("Tabs")!.SelectedIndex = 3;
         dialog.UpdateLayout();
@@ -396,7 +396,7 @@ public class SettingsWindowTests : IDisposable
 
     private static void SaveAppearance(SettingsWindow dialog)
     {
-        dialog.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        dialog.FindControl<Button>("SaveButton")!.Command!.Execute(null);
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -408,7 +408,7 @@ public class SettingsWindowTests : IDisposable
     {
         var storage = new Storage(temp.FullName);
         var settings = new Settings { FontScales = { ["body"] = 110 } };
-        var window = new MainWindow(storage, (settings, SampleMarket.Create(), null));
+        var window = TestApp.CreateWindow(storage, (settings, SampleMarket.Create(), null));
         window.Show();
         var dialog = OpenAppearance(window);
         var profit = window.Plan.FindControl<TextBlock>("Profit")!;
@@ -437,7 +437,7 @@ public class SettingsWindowTests : IDisposable
         var save = dialog.FindControl<Button>("SaveButton")!;
         Assert.Equal(Colors.Navy, ((ISolidColorBrush)save.Background!).Color);
         Assert.Equal(Colors.White, ((ISolidColorBrush)save.Foreground!).Color);
-        dialog.FindControl<Button>("ResetColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        dialog.FindControl<Button>("ResetColorsButton")!.Command!.Execute(null);
         Assert.Equal(Color.Parse("#64E2B1"), gain.Color);
         Assert.Equal(Colors.Gold, ((ISolidColorBrush)profit.Foreground!).Color);
         SaveAppearance(dialog);
@@ -448,7 +448,7 @@ public class SettingsWindowTests : IDisposable
         window.Close();
 
         storage.Save(saved);
-        var reopened = new MainWindow(storage);
+        var reopened = TestApp.CreateWindow(storage);
         reopened.Show();
         var restoredProfit = reopened.Plan.FindControl<TextBlock>("Profit")!;
         Assert.Equal(Colors.Gold, ((ISolidColorBrush)restoredProfit.Foreground!).Color);
@@ -461,7 +461,7 @@ public class SettingsWindowTests : IDisposable
     {
         var storage = new Storage(temp.FullName);
         var settings = new Settings { FontScales = { ["body"] = 120 } };
-        var window = new MainWindow(storage, (settings, SampleMarket.Create(), null));
+        var window = TestApp.CreateWindow(storage, (settings, SampleMarket.Create(), null));
         window.Show();
         var dialog = OpenAppearance(window);
         var selector = dialog.FindControl<ComboBox>("SizeWidget")!;
@@ -522,7 +522,7 @@ public class SettingsWindowTests : IDisposable
     {
         var storage = new Storage(temp.FullName);
         storage.Save(new Settings { Colors = { ["HighlightColor"] = "#00FFFF" } });
-        var window = new MainWindow(storage);
+        var window = TestApp.CreateWindow(storage);
         window.Show();
         var dialog = OpenAppearance(window);
         var pickers = Pickers(dialog);
@@ -554,14 +554,14 @@ public class SettingsWindowTests : IDisposable
         Assert.Equal("#000080", saved["OverlayBackgroundColor"]);
         Assert.Equal("#008080", saved["OverlayBorderColor"]);
 
-        dialog.FindControl<Button>("ResetOverlayColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        dialog.FindControl<Button>("ResetOverlayColorsButton")!.Command!.Execute(null);
         Assert.Equal(Colors.Cyan, pickers["Route highlights"].Color);
         Assert.Equal(Color.Parse("#BDA6FF"), pickers["Widget titles"].Color);
         Assert.Equal(Colors.White, pickers["Widget text"].Color);
         Assert.Equal(Colors.White, ((ISolidColorBrush)widget.Body.Foreground!).Color);
         Assert.Equal(Colors.Gold, title.Color);
         pickers["Widget titles"].Color = Colors.Orange;
-        dialog.FindControl<Button>("ResetColorsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        dialog.FindControl<Button>("ResetColorsButton")!.Command!.Execute(null);
         Assert.Equal(Colors.Orange, pickers["Widget titles"].Color);
         dialog.Close();
         Assert.Equal(Colors.Gold, title.Color);
@@ -575,7 +575,7 @@ public class SettingsWindowTests : IDisposable
         var settings = new Settings { Colors = { ["DetailColor"] = "#00000000", ["HeadingColor"] = "unknown",
             ["ProfitColor"] = "#abcdef" } };
         var dialog = new SettingsWindow(settings);
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         Assert.Equal("#AAAABC", settings.Colors["DetailColor"]);
         Assert.Equal("#E5E5E5", settings.Colors["HeadingColor"]);
         Assert.Equal("#ABCDEF", settings.Colors["ProfitColor"]);

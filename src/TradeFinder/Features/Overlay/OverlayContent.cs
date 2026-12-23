@@ -1,4 +1,3 @@
-using TradeFinder.Features.RoutePlanning;
 using TradeFinder.Shared;
 
 namespace TradeFinder.Features.Overlay;
@@ -41,20 +40,11 @@ internal sealed class OverlayContent
         }
     }
 
-    public void Update(Planner planner, string source)
+    public void Update(OverlaySummary summary)
     {
-        Widgets["route"].Text = planner.Active switch
-        {
-            { } route => $"{route.Commodity}  ·  {route.Volume}\n{route.Origin.Name} → {route.Destination.Name}\n{route.Earnings} aUEC · {route.ProviderName}",
-            _ when !planner.BetweenTerminals => "Select a trade terminal to find a route.",
-            _ when planner.Origin == null || planner.Destination == null || planner.Origin.Id == planner.Destination.Id
-                => "Select two different trade terminals.",
-            _ => "No profitable trades match this route and filters."
-        };
-        Widgets["location"].Text = planner.Telemetry.Overlay;
-        Widgets["cargo"].Text = $"Capacity: {planner.Cargo:N0} SCU\n{(planner.LiveBudget ? "Balance" : "Budget")}: {planner.Budget:N0} aUEC";
-        Widgets["market"].Text = planner.Book.FetchedAt is { } fetched
-            ? $"{source} synced  ·  {Routes.Age(fetched)}\nVerify community prices in game."
-            : $"Waiting for {source} prices";
+        Widgets["route"].Text = summary.Route;
+        Widgets["location"].Text = summary.Location;
+        Widgets["cargo"].Text = summary.Cargo;
+        Widgets["market"].Text = summary.Market;
     }
 }

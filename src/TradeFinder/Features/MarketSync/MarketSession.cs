@@ -5,7 +5,7 @@ namespace TradeFinder.Features.MarketSync;
 internal sealed record ProviderMarket(string Id, string Name, Market Data);
 
 // The UI thread owns the session. Only plugin downloads and disk writes run on workers.
-internal sealed class MarketSession
+internal sealed class MarketSession : IDisposable
 {
     private readonly Storage storage;
     private readonly Settings settings;
@@ -20,11 +20,11 @@ internal sealed class MarketSession
     public event Action? StatusChanged;
     public event Action<string>? Warning;
 
-    public MarketSession(Storage storage, Settings settings, Market? cache)
+    public MarketSession(Storage storage, Settings settings, Market? cache, PluginCatalog? plugins = null)
     {
         this.storage = storage;
         this.settings = settings;
-        Plugins = new(storage);
+        Plugins = plugins ?? new(storage);
         Plugins.Scan();
         if (cache != null) markets[settings.SourceId] = cache;
     }
@@ -51,6 +51,8 @@ internal sealed class MarketSession
             catch (Exception ex) { Warning?.Invoke($"Could not load {ProviderName(id)} cache. {ex.Message}"); }
         }
     }
+
+    public void Dispose() => Stop();
 
     public void Stop()
     {

@@ -1,0 +1,28 @@
+<shad:Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shad="clr-namespace:ShadUI;assembly=ShadUI" xmlns:local="using:TradeFinder.Features.PriceReports"
+             x:Class="TradeFinder.Features.PriceReports.HistoryDialog" x:DataType="local:HistoryViewModel"
+             Title="Price overrides" Width="660" Height="470" MinWidth="500" MinHeight="300"
+             WindowStartupLocation="CenterOwner">
+  <ScrollViewer>
+    <StackPanel Spacing="12" Margin="24">
+      <TextBlock Classes="heading" Text="Local price overrides" />
+      <TextBlock Classes="detail" Text="{Binding Hint}" />
+      <ItemsControl ItemsSource="{Binding Entries}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="local:HistoryEntry">
+            <shad:Card Margin="0,0,0,12">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="Outline" Content="Remove" Command="{Binding Remove}" CommandParameter="{Binding}"
+                        shad:ButtonAssist.Icon="{LucideIconContent Trash, 16}" />
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding Price}" />
+                  <TextBlock Classes="detail" Text="{Binding Details}" />
+                </StackPanel>
+              </DockPanel>
+            </shad:Card>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</shad:Window>

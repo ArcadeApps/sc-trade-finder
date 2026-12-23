@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Platform;
-using TradeFinder.Features.RoutePlanning;
 using TradeFinder.Shared;
 
 namespace TradeFinder.Features.Overlay;
@@ -85,9 +84,9 @@ internal sealed class OverlayWindow
         Display();
     }
 
-    public void Update(Planner planner, string source)
+    public void Update(OverlaySummary summary)
     {
-        content.Update(planner, source);
+        content.Update(summary);
         windows?.Update();
         wayland?.Update();
     }

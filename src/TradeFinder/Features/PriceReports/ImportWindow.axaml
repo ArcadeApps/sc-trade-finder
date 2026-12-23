@@ -1,5 +1,6 @@
 <shad:Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:shad="clr-namespace:ShadUI;assembly=ShadUI" x:Class="TradeFinder.Features.PriceReports.ImportWindow"
+             xmlns:shad="clr-namespace:ShadUI;assembly=ShadUI"
+             xmlns:local="using:TradeFinder.Features.PriceReports" x:DataType="local:ImportViewModel" x:Class="TradeFinder.Features.PriceReports.ImportWindow"
              Title="Import terminal prices" Width="870" Height="780" MinWidth="670" MinHeight="520"
              WindowStartupLocation="CenterOwner">
   <Grid RowDefinitions="*,Auto" Margin="22" RowSpacing="14">
@@ -7,13 +8,14 @@
       <StackPanel Spacing="16">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="heading" Text="Review terminal prices" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="Primary" Content="Choose screenshot…" x:Name="Choose" Click="Browse" />
+          <Button Grid.Column="1" Classes="Primary" Content="Choose screenshot…" x:Name="Choose" IsEnabled="{Binding !Reading}"
+            Click="Browse" shad:ButtonAssist.Icon="{LucideIconContent Image, 16}" />
         </Grid>
         <TextBlock Classes="detail" Text="Scan a screenshot locally or add a price manually. Changing the panel or tab rebuilds rows from the scan." />
         <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="12">
           <StackPanel Spacing="7">
             <TextBlock Classes="label" Text="SCREENSHOT CONTEXT" />
-            <ComboBox x:Name="PanelType" SelectedIndex="0">
+            <ComboBox x:Name="PanelType" SelectedIndex="{Binding PanelType, Mode=TwoWay}">
               <ComboBoxItem>Full terminal</ComboBoxItem>
               <ComboBoxItem>Station panel only</ComboBoxItem>
               <ComboBoxItem>Player inventory only</ComboBoxItem>
@@ -21,38 +23,65 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="7">
             <TextBlock Classes="label" Text="STATION TAB" />
-            <ComboBox x:Name="Side" SelectedIndex="0">
+            <ComboBox x:Name="Side" SelectedIndex="{Binding Side, Mode=TwoWay}" IsEnabled="{Binding CanSelectSide}">
               <ComboBoxItem>BUY</ComboBoxItem>
               <ComboBoxItem>SELL</ComboBoxItem>
             </ComboBox>
           </StackPanel>
           <StackPanel Grid.Row="1" Spacing="7">
             <TextBlock Classes="label" Text="TERMINAL" />
-            <ComboBox x:Name="TerminalField" PlaceholderText="Choose terminal" />
+            <ComboBox x:Name="TerminalField" ItemsSource="{Binding Terminals}" SelectedItem="{Binding Terminal, Mode=TwoWay}"
+              PlaceholderText="Choose terminal" />
           </StackPanel>
           <StackPanel Grid.Row="1" Grid.Column="1" Spacing="7">
             <TextBlock Classes="label" Text="OBSERVED  ·  LOCAL TIME" />
-            <TextBox x:Name="Observed" PlaceholderText="yyyy-MM-dd HH:mm" />
+            <TextBox x:Name="Observed" Text="{Binding Observed}" PlaceholderText="yyyy-MM-dd HH:mm" />
           </StackPanel>
         </Grid>
         <Grid ColumnDefinitions="*,*" ColumnSpacing="12" x:Name="Result" IsVisible="False">
           <Image x:Name="Screenshot" Height="150" Stretch="Uniform" />
-          <TextBox x:Name="Raw" Grid.Column="1" IsReadOnly="True" Height="150" AcceptsReturn="True" TextWrapping="Wrap" />
+          <TextBox x:Name="Raw" Text="{Binding Raw}" Grid.Column="1" IsReadOnly="True" Height="150" AcceptsReturn="True" TextWrapping="Wrap" />
         </Grid>
-        <TextBlock x:Name="Status" Classes="detail" Foreground="{StaticResource Warning}" />
+        <TextBlock x:Name="Status" Text="{Binding Status}" Classes="detail" Foreground="{StaticResource Warning}" />
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="heading" Text="Prices per SCU" VerticalAlignment="Center" />
-          <Button Classes="Outline" x:Name="Add" Content="+ Add price" Grid.Column="1" Click="AddManual" />
+          <Button Classes="Outline" x:Name="Add" Content="Add price" Grid.Column="1"
+                  Command="{Binding Add}" IsEnabled="{Binding !Reading}" shad:ButtonAssist.Icon="{LucideIconContent Plus, 16}" />
         </Grid>
-        <StackPanel x:Name="Rows" Spacing="10" />
+        <ItemsControl x:Name="Rows" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:PriceRowViewModel">
+              <shad:Card Padding="12" Margin="0,0,0,10" ToolTip.Tip="{Binding Evidence}">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="detail" Text="{Binding Label}" />
+                  <Grid ColumnDefinitions="Auto,2*,*,1.4*,Auto" ColumnSpacing="8">
+                    <CheckBox IsChecked="{Binding Include, Mode=TwoWay}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Commodities}" PlaceholderText="Commodity"
+                              SelectedItem="{Binding Commodity, Mode=TwoWay}" />
+                    <ComboBox Grid.Column="2" SelectedIndex="{Binding Direction, Mode=TwoWay}">
+                      <ComboBoxItem>Buy</ComboBoxItem>
+                      <ComboBoxItem>Sell</ComboBoxItem>
+                    </ComboBox>
+                    <NumericUpDown Grid.Column="3" Value="{Binding Amount, Mode=TwoWay}" Minimum="0"
+                                   Maximum="1000000000000" FormatString="#,0.##" PlaceholderText="aUEC / SCU" />
+                    <Button Grid.Column="4" Classes="Ghost small" Content="Remove" Command="{Binding Remove}"
+                            shad:ButtonAssist.Icon="{LucideIconContent Trash, 16}" />
+                  </Grid>
+                </StackPanel>
+              </shad:Card>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
     </ScrollViewer>
     <StackPanel Grid.Row="1" Spacing="10">
-      <CheckBox x:Name="Reviewed" Content="I checked the terminal, time, direction and price of each selected row." />
+      <CheckBox x:Name="Reviewed" IsChecked="{Binding Reviewed, Mode=TwoWay}" IsEnabled="{Binding !Reading}"
+        Content="I checked the terminal, time, direction and price of each selected row." />
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-        <TextBlock x:Name="Error" Classes="detail" Foreground="{StaticResource Warning}" VerticalAlignment="Center" />
+        <TextBlock x:Name="Error" Text="{Binding Error}" Classes="detail" Foreground="{StaticResource Warning}" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="Outline" Content="Cancel" Click="Cancel" />
-        <Button Grid.Column="2" x:Name="Apply" Classes="Primary" Content="Apply selected prices" Click="Save" IsEnabled="False" />
+        <Button Grid.Column="2" x:Name="Apply" Classes="Primary" Content="Apply selected prices" Command="{Binding Apply}"
+          IsEnabled="{Binding Reviewed}" shad:ButtonAssist.Icon="{LucideIconContent Check, 16}" />
       </Grid>
     </StackPanel>
   </Grid>

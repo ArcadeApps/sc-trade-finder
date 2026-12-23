@@ -1,82 +1,31 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Lucide.Avalonia;
 using TradeFinder.Features.MarketSync;
 
 namespace TradeFinder.Features.Preferences;
 
 public partial class SettingsWindow
 {
-    private readonly PluginCatalog plugins;
-    private readonly HashSet<string> enabledIds;
-    private readonly Dictionary<string, Dictionary<string, string>> options, secrets;
-    internal bool ConfigurationChanged { get; private set; }
     internal void ShowPlugins() => Tabs.SelectedIndex = 1;
 
-    private void ScanPlugins(object? sender, RoutedEventArgs e) => PopulatePlugins();
-
-    private void PopulatePlugins()
+    private async void ConfigurePlugin(object? sender, RoutedEventArgs e)
     {
-        plugins.Scan();
-        PluginList.Children.Clear();
-        foreach (var source in plugins.Sources) AddPlugin(source.Id, source);
-        foreach (var id in enabledIds.Except(plugins.Sources.Select(p => p.Id))) AddPlugin(id, null);
-        PluginErrors.Text = string.Join("\n", plugins.Errors);
-        PluginErrors.IsVisible = plugins.Errors.Count > 0;
-    }
-
-    private void AddPlugin(string id, MarketSource? source)
-    {
-        var enabled = new CheckBox { Content = source?.Name ?? $"{id} (missing)", IsChecked = enabledIds.Contains(id), Tag = id };
-        enabled.IsCheckedChanged += (_, _) =>
-        {
-            if (enabled.IsChecked == true) enabledIds.Add(id);
-            else enabledIds.Remove(id);
-        };
-        var detail = new TextBlock { Classes = { "detail" } };
-        void UpdateDetail() => detail.Text = source switch
-        {
-            null => "Using cached data only. Reinstall this provider or disable it.",
-            { Fields.Length: 0 } => "No configuration needed",
-            _ => string.Join("  ·  ", source.Fields.Select(f =>
-                $"{f.Label} {((f.Secret ? secrets : options).GetValueOrDefault(id)?.ContainsKey(f.Key) == true ? "set" : "empty")}"))
-        };
-        UpdateDetail();
-        var configure = new Button
-        {
-            Content = "Configure…", Classes = { "Outline", "small" }, VerticalAlignment = VerticalAlignment.Center,
-            IsVisible = source is { Fields.Length: > 0 }, Tag = id
-        };
-        configure.Click += async (_, _) =>
-        {
-            if (source == null) return;
-            var dialog = CreateConfiguration(source);
-            if (!await dialog.ShowDialog<bool>(this)) return;
-            SaveConfiguration(source, dialog);
-            UpdateDetail();
-        };
-        DockPanel.SetDock(configure, Dock.Right);
-        PluginList.Children.Add(new ShadUI.Card
-        {
-            Content = new DockPanel { Children = { configure, new StackPanel { Children = { enabled, detail } } } }
-        });
+        if (sender is not Button { DataContext: PluginViewModel { Source: { } source } plugin }) return;
+        var dialog = CreateConfiguration(source);
+        if (!await dialog.ShowDialog<bool>(this)) return;
+        SaveConfiguration(source, dialog);
+        plugin.ConfigurationUpdated();
     }
 
     internal PluginDialog CreateConfiguration(MarketSource source) =>
-        new(source, options.GetValueOrDefault(source.Id) ?? [], secrets.GetValueOrDefault(source.Id) ?? []);
+        new(source, model.Configuration(source.Id, false), model.Configuration(source.Id, true));
 
     internal void SaveConfiguration(MarketSource source, PluginDialog dialog)
     {
         foreach (var (field, input) in dialog.Inputs)
-        {
-            var target = field.Secret ? secrets : options;
-            if (!target.TryGetValue(source.Id, out var values)) target[source.Id] = values = [];
-            var value = input.Text ?? "";
-            if (value.Length == 0) values.Remove(field.Key);
-            else values[field.Key] = value;
-            (field.Secret ? options : secrets).GetValueOrDefault(source.Id)?.Remove(field.Key);
-        }
-        ConfigurationChanged |= source.Fields.Length > 0;
+            model.SaveConfiguration(source.Id, field, input.Text);
     }
 }
 
@@ -105,6 +54,7 @@ internal sealed class PluginDialog : ShadUI.Window
         }
         var cancel = new Button { Content = "Cancel", Classes = { "Outline" } };
         var save = new Button { Content = "Done", Classes = { "Primary" } };
+        ShadUI.ButtonAssist.SetIcon(save, new LucideIcon { Kind = LucideIconKind.Check, Size = 16 });
         cancel.Click += (_, _) => Close(false);
         save.Click += (_, _) => Close(true);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,

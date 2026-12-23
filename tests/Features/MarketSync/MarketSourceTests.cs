@@ -3,11 +3,11 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Lucide.Avalonia;
 using TradeFinder.Features.MarketSync;
 using TradeFinder.Features.Preferences;
 using TradeFinder.Features.RoutePlanning;
 using TradeFinder.Shared;
-using TradeFinder.Shell;
 using Xunit;
 
 namespace TradeFinder.Tests;
@@ -134,7 +134,8 @@ public class MarketSourceTests : IDisposable
         var dialog = new SettingsWindow(settings, storage: storage, catalog: catalog);
         dialog.Show();
         dialog.ShowPlugins();
-        var list = dialog.FindControl<StackPanel>("PluginList")!;
+        dialog.UpdateLayout();
+        var list = dialog.FindControl<ItemsControl>("PluginList")!;
         var configure = Assert.Single(list.GetLogicalDescendants().OfType<Button>(),
             b => b.IsVisible && Equals(b.Content, "Configure…"));
         Assert.Equal(ScTradeTools.Id, configure.Tag);
@@ -152,7 +153,7 @@ public class MarketSourceTests : IDisposable
         config.Close();
         Assert.Equal("uex", settings.SourceId);
         Assert.Empty(source.Configuration(settings));
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         dialog.Close();
         Assert.Equal(ScTradeTools.Id, settings.SourceId);
         Assert.Equal("session-key", source.Configuration(settings)["token"]);
@@ -199,10 +200,11 @@ public class MarketSourceTests : IDisposable
         var dialog = new SettingsWindow(settings, storage: storage, catalog: catalog);
         dialog.Show();
         dialog.ShowPlugins();
+        dialog.UpdateLayout();
         catalog.Scan();
         Assert.Single(catalog.Errors);
         var source = Assert.Single(catalog.Sources, s => s.Id == "sample");
-        var boxes = dialog.FindControl<StackPanel>("PluginList")!.GetLogicalDescendants().OfType<CheckBox>().ToArray();
+        var boxes = dialog.FindControl<ItemsControl>("PluginList")!.GetLogicalDescendants().OfType<CheckBox>().ToArray();
         boxes.Single(b => Equals(b.Tag, "sample")).IsChecked = true;
         var config = dialog.CreateConfiguration(source);
         config.Show();
@@ -211,7 +213,7 @@ public class MarketSourceTests : IDisposable
         config.Close();
         Assert.Empty(source.Configuration(settings));
         Assert.Equal(["uex"], settings.ActiveIds);
-        dialog.ApplyTo(settings);
+        dialog.ViewModel.ApplyTo(settings);
         var next = dialog.CreateConfiguration(source);
         Assert.Single(next.Inputs).Value.Text = "Stanton";
         dialog.SaveConfiguration(source, next);
@@ -226,6 +228,21 @@ public class MarketSourceTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void UexShowsASeparateVectorIconForItsWebsite()
+    {
+        var window = TestApp.CreateWindow(new Storage(temp.FullName));
+        window.Show();
+        var link = window.FindControl<Button>("SourceLink")!;
+        Assert.Equal("UEX", link.GetLogicalDescendants().OfType<TextBlock>().Single().Text);
+        var icon = Assert.Single(link.GetLogicalDescendants().OfType<LucideIcon>());
+        Assert.True(icon.IsVisible);
+        Assert.Equal(LucideIconKind.ArrowUpRight, icon.Kind);
+        Assert.True(icon.Bounds.Width > 0);
+        window.Stop();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task ConcurrentProvidersRankTogetherAndKeepFailedSourcesCache()
     {
         var storage = new Storage(temp.FullName);
@@ -235,9 +252,12 @@ public class MarketSourceTests : IDisposable
         settings.EnableSources(["sample", "plugin-demo", ScTradeTools.Id]);
         settings.Origin = 1;
         storage.Save(settings);
-        var window = new MainWindow(storage);
+        var window = TestApp.CreateWindow(storage);
         window.Show();
-        await window.RefreshMarket();
+        await window.ViewModel.RefreshMarket();
+        var link = window.FindControl<Button>("SourceLink")!;
+        Assert.True(link.IsEnabled);
+        Assert.False(Assert.Single(link.GetLogicalDescendants().OfType<LucideIcon>()).IsVisible);
         var routes = window.Plan.FindControl<ListBox>("RouteList")!.Items.Cast<Route>().ToArray();
         Assert.Equal(["sample", "plugin-demo"], routes.Select(r => r.ProviderId));
         Assert.Equal([1200m, 1000m], routes.Select(r => r.Profit));
@@ -250,9 +270,9 @@ public class MarketSourceTests : IDisposable
         window.Close();
 
         File.Delete(demo);
-        var offline = new MainWindow(storage);
+        var offline = TestApp.CreateWindow(storage);
         offline.Show();
-        await offline.RefreshMarket();
+        await offline.ViewModel.RefreshMarket();
         Assert.Equal(2, offline.Plan.FindControl<ListBox>("RouteList")!.Items.Count);
         Assert.Contains("cached", offline.FindControl<TextBlock>("MarketError")!.Text);
         offline.Stop();
@@ -279,10 +299,12 @@ public class MarketSourceTests : IDisposable
         settings.SelectSource("plugin-demo");
         settings.Origin = 1;
         storage.Save(settings);
-        var window = new MainWindow(storage);
+        var window = TestApp.CreateWindow(storage);
         window.Show();
-        await window.RefreshMarket();
-        Assert.Equal("demo", window.FindControl<Button>("SourceLink")!.Content);
+        await window.ViewModel.RefreshMarket();
+        var link = window.FindControl<Button>("SourceLink")!;
+        Assert.Equal("demo", link.GetLogicalDescendants().OfType<TextBlock>().Single().Text);
+        Assert.False(Assert.Single(link.GetLogicalDescendants().OfType<LucideIcon>()).IsVisible);
         Assert.Equal("+1,000", window.Plan.FindControl<TextBlock>("Profit")!.Text);
         var market = storage.Load().Market!;
         Assert.True(market.FetchedAt > 0);
@@ -291,7 +313,7 @@ public class MarketSourceTests : IDisposable
             File.WriteAllText(path, OperatingSystem.IsWindows()
                 ? "@echo off\r\n" + script.Replace("'", "")
                 : "#!/bin/sh\n" + script);
-            await window.RefreshMarket();
+            await window.ViewModel.RefreshMarket();
             Assert.True(window.FindControl<TextBlock>("MarketError")!.IsVisible);
             Assert.Equal(market.FetchedAt, storage.Load().Market!.FetchedAt);
             Assert.Equal("+1,000", window.Plan.FindControl<TextBlock>("Profit")!.Text);
@@ -299,9 +321,9 @@ public class MarketSourceTests : IDisposable
         window.Stop();
         window.Close();
         File.Delete(path);
-        var reopened = new MainWindow(storage);
+        var reopened = TestApp.CreateWindow(storage);
         reopened.Show();
-        await reopened.RefreshMarket();
+        await reopened.ViewModel.RefreshMarket();
         Assert.Contains("missing", reopened.FindControl<TextBlock>("MarketError")!.Text);
         Assert.Equal("+1,000", reopened.Plan.FindControl<TextBlock>("Profit")!.Text);
         reopened.Stop();

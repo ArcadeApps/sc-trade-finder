@@ -1,12 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Interactivity;
 using TradeFinder.Features.GameTelemetry;
 using TradeFinder.Features.Preferences;
 using TradeFinder.Features.RoutePlanning;
 using TradeFinder.Shared;
-using TradeFinder.Shell;
 using Xunit;
 
 namespace TradeFinder.Tests;
@@ -22,7 +20,7 @@ public class RoutePanelTests : IDisposable
         var storage = new Storage(temp.FullName);
         storage.SaveMarket(SampleMarket.Create());
         storage.Save(new() { FilterMode = "advanced", Origin = 1 });
-        var window = new MainWindow(storage);
+        var window = TestApp.CreateWindow(storage);
         window.Show();
         Assert.Equal("+1,000", window.Plan.FindControl<TextBlock>("Profit")!.Text);
         var cargo = window.Plan.FindControl<NumericUpDown>("Cargo")!;
@@ -45,19 +43,16 @@ public class RoutePanelTests : IDisposable
         market.Prices[0] = market.Prices[0] with { ScuBuy = 1000 };
         market.Prices[1] = market.Prices[1] with { ScuSell = 1000 };
         planner.SetMarket(market);
-        var panel = new RoutePanel(planner);
-        panel.SettingsChanged += () =>
-        {
-            storage.Save(planner.Settings);
-            panel.Render();
-        };
+        var model = new RoutePanelViewModel(planner);
+        var panel = new RoutePanel { DataContext = model };
+        model.SettingsChanged += () => storage.Save(planner.Settings);
         var picker = panel.FindControl<ComboBox>("ShipModule")!;
         var moduleLabel = panel.FindControl<TextBlock>("ModuleLabel")!;
         var cargo = panel.FindControl<NumericUpDown>("Cargo")!;
         var reset = panel.FindControl<Button>("ResetCargo")!;
         var galaxy = new TelemetrySnapshot("Area18", VehicleClass: "RSI_Galaxy", VehicleName: "RSI Galaxy");
         planner.Detect(galaxy);
-        panel.Render();
+        model.Refresh();
         Assert.True(picker.IsVisible);
         Assert.True(moduleLabel.IsVisible);
         Assert.Equal("INSTALLED MODULE", moduleLabel.Text);
@@ -69,15 +64,15 @@ public class RoutePanelTests : IDisposable
         cargo.Value = 300;
         Assert.Equal(300, planner.Active?.Quantity);
         Assert.True(reset.IsVisible);
-        reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        reset.Command!.Execute(null);
         Assert.Equal(792, cargo.Value);
         Assert.False(reset.IsVisible);
         planner.Detect(new("Area18"));
-        panel.Render();
+        model.Refresh();
         Assert.True(picker.IsVisible);
         Assert.Equal("LAST SHIP", panel.FindControl<TextBlock>("ShipLabel")!.Text);
         planner.Detect(new("Area18", VehicleClass: "DRAK_Cutlass_Black"));
-        panel.Render();
+        model.Refresh();
         Assert.False(picker.IsVisible);
         Assert.False(moduleLabel.IsVisible);
         Assert.Equal(46, cargo.Value);
@@ -97,9 +92,10 @@ public class RoutePanelTests : IDisposable
     {
         var planner = new Planner(new Settings { FilterMode = "advanced", BetweenTerminals = true });
         planner.Detect(new("Area18", VehicleClass: "RSI_Galaxy", VehicleName: "RSI Galaxy"));
-        var panel = new RoutePanel(planner);
+        var model = new RoutePanelViewModel(planner);
+        var panel = new RoutePanel { DataContext = model };
         panel.LayoutSummary(width);
-        panel.Render();
+        model.Refresh();
         var window = new Window { Content = panel, Width = width, Height = 800 };
         window.Show();
 
@@ -127,7 +123,7 @@ public class RoutePanelTests : IDisposable
         AssertAligned("ShipModule", "ModuleLabel");
         Assert.True(Bounds("ModuleLabel").Bottom < Bounds("ShipModule").Top);
         planner.SetCargo(30);
-        panel.Render();
+        model.Refresh();
         window.UpdateLayout();
         Assert.True(panel.FindControl<Button>("ResetCargo")!.IsVisible);
         AssertAligned("Terminals", "ShipModule");
@@ -138,7 +134,7 @@ public class RoutePanelTests : IDisposable
     public void CargoAndBudgetKeepTheSelectedRouteWhileRoiResetsIt()
     {
         var settings = new Settings { FilterMode = "advanced", Origin = 1, SameSystem = false };
-        var window = new MainWindow(new Storage(temp.FullName), (settings, SampleMarket.Create(), null));
+        var window = TestApp.CreateWindow(new Storage(temp.FullName), (settings, SampleMarket.Create(), null));
         window.Show();
         var routes = window.Plan.FindControl<ListBox>("RouteList")!;
         var profit = window.Plan.FindControl<TextBlock>("Profit")!;
@@ -149,6 +145,8 @@ public class RoutePanelTests : IDisposable
         Assert.Equal("+250", profit.Text);
         window.Plan.FindControl<NumericUpDown>("Roi")!.Value = 10;
         Assert.Equal(2, routes.ItemCount);
+        Assert.Equal(10, settings.MinRoi);
+        Assert.Equal(0, window.ViewModel.Plan.SelectedIndex);
         Assert.Equal(0, routes.SelectedIndex);
         Assert.Equal("+500", profit.Text);
         window.Stop();
@@ -163,7 +161,7 @@ public class RoutePanelTests : IDisposable
         market.Prices[1] = market.Prices[1] with { PriceBuy = 80 };
         storage.SaveMarket(market);
         storage.Save(new() { FilterMode = "advanced", Origin = 1 });
-        var window = new MainWindow(storage);
+        var window = TestApp.CreateWindow(storage);
         window.Show();
         var mode = window.Plan.FindControl<CheckBox>("BetweenTerminals")!;
         var systems = window.Plan.FindControl<ComboBox>("DestinationSystems")!;
@@ -191,7 +189,7 @@ public class RoutePanelTests : IDisposable
         window.Stop();
         window.Close();
 
-        var reopened = new MainWindow(storage);
+        var reopened = TestApp.CreateWindow(storage);
         reopened.Show();
         Assert.True(reopened.Plan.FindControl<CheckBox>("BothDirections")!.IsChecked);
         Assert.Equal("Far away", reopened.Plan.FindControl<TextBlock>("SellAt")!.Text);
@@ -209,7 +207,7 @@ public class RoutePanelTests : IDisposable
     public void StartingLocationCardOnlyAppearsWithoutTelemetrySetup(string profile, string passphrase, bool visible)
     {
         var settings = new Settings { TelemetryProfile = profile, SessionPassphrase = passphrase };
-        var window = new MainWindow(new Storage(temp.FullName), (settings, SampleMarket.Create(), null));
+        var window = TestApp.CreateWindow(new Storage(temp.FullName), (settings, SampleMarket.Create(), null));
         window.Show();
         Assert.Equal(visible, window.Plan.FindControl<ShadUI.Card>("EmptyCard")!.IsVisible);
         Assert.Equal(visible, window.Plan.FindControl<Button>("Setup")!.IsVisible);
@@ -222,26 +220,26 @@ public class RoutePanelTests : IDisposable
     public void SimpleModeOpensTelemetrySetupAndKeepsManualSelectionInAdvanced()
     {
         var settings = new Settings { FilterMode = "advanced", LocationMode = "auto", Origin = 1 };
-        var window = new MainWindow(new Storage(temp.FullName), (settings, SampleMarket.Create(), null));
+        var window = TestApp.CreateWindow(new Storage(temp.FullName), (settings, SampleMarket.Create(), null));
         window.Show();
         var panel = window.Plan;
         var manual = panel.FindControl<Button>("Manual")!;
         var recommendation = panel.FindControl<ShadUI.Card>("Recommendation")!;
         Assert.True(manual.IsVisible);
-        manual.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        manual.Command!.Execute(null);
         Assert.True(recommendation.IsVisible);
 
-        panel.FindControl<Button>("Simple")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        panel.FindControl<Button>("Simple")!.Command!.Execute(null);
         Assert.False(recommendation.IsVisible);
         Assert.False(panel.FindControl<Grid>("LocationRow")!.IsVisible);
         Assert.False(manual.IsVisible);
         Assert.Contains("Game Telemetry", panel.FindControl<TextBlock>("EmptyHint")!.Text);
-        panel.FindControl<Button>("Setup")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        panel.FindControl<Button>("Setup")!.Command!.Execute(null);
         var dialog = Assert.IsType<SettingsWindow>(Assert.Single(window.OwnedWindows));
         Assert.Equal(0, dialog.FindControl<TabControl>("Tabs")!.SelectedIndex);
         dialog.Close();
 
-        panel.FindControl<Button>("Advanced")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        panel.FindControl<Button>("Advanced")!.Command!.Execute(null);
         Assert.True(recommendation.IsVisible);
         Assert.Equal(1, settings.Origin);
         window.Stop();
@@ -253,16 +251,17 @@ public class RoutePanelTests : IDisposable
     {
         var planner = new Planner(new Settings { Origin = 1, TelemetryProfile = "/game/attributes.xml" });
         planner.SetMarket(SampleMarket.Create());
-        var panel = new RoutePanel(planner);
+        var model = new RoutePanelViewModel(planner);
+        var panel = new RoutePanel { DataContext = model };
         var setup = panel.FindControl<Button>("Setup")!;
         var manual = panel.FindControl<Button>("Manual")!;
 
         planner.Detect(new("Area18"));
-        panel.ShowTrade("Test");
+        model.Refresh("Test");
         Assert.True(panel.FindControl<ShadUI.Card>("Recommendation")!.IsVisible);
 
         planner.Detect(new("Levski"));
-        panel.ShowTrade("Test");
+        model.Refresh("Test");
         Assert.Null(planner.Origin);
         Assert.False(manual.IsVisible);
         Assert.False(setup.IsVisible);
@@ -271,7 +270,7 @@ public class RoutePanelTests : IDisposable
         Assert.DoesNotContain("manually", hint);
 
         planner.Detect(new(Status: "Cannot read game profile", NeedsSetup: true));
-        panel.ShowTrade("Test");
+        model.Refresh("Test");
         Assert.Null(planner.Active);
         Assert.True(panel.FindControl<ShadUI.Card>("EmptyCard")!.IsVisible);
         Assert.True(setup.IsVisible);
